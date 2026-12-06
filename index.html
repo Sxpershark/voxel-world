@@ -17,14 +17,32 @@
     input[type=range] { width: 100%; margin-top: 8px; }
     #help { position: fixed; bottom: 12px; left: 12px; color: #fff; font-size: 12px; background: rgba(10, 20, 30, .45); padding: 6px 10px; border-radius: 8px; }
     #counts { font-size: 12px; opacity: .85; margin-top: 6px; }
-    #info { display: none; position: fixed; top: 12px; right: 12px; width: 260px; color: #fff; background: rgba(10, 20, 30, .6); padding: 10px 14px; border-radius: 10px; backdrop-filter: blur(4px); font-size: 13px; }
+    #info { position: fixed; top: 12px; right: 12px; width: 260px; color: #fff; background: rgba(10, 20, 30, .6); padding: 10px 14px; border-radius: 10px; backdrop-filter: blur(4px); font-size: 13px; }
+    #info, #first-panel {
+      opacity: 0; visibility: hidden; pointer-events: none;
+      transition: opacity .25s ease, transform .35s cubic-bezier(.2, .8, .2, 1), visibility 0s linear .35s;
+    }
+    #info { transform: translateX(24px); }
+    #first-panel { transform: translateY(24px) scale(.97); transform-origin: bottom right; }
+    #info.open, #first-panel.open {
+      opacity: 1; visibility: visible; pointer-events: auto; transform: none;
+      transition: opacity .25s ease, transform .35s cubic-bezier(.2, .8, .2, 1), visibility 0s;
+    }
+    #daycount { font-size: 13px; color: #ffd98a; margin-top: 2px; }
+    #hudbtns { display: flex; gap: 4px; margin-top: 8px; }
+    #hudbtns button { flex: 1; }
+    #first-btn.on { background: #5b86de; }
+    #first-panel .head { display: flex; align-items: center; justify-content: space-between; }
+    #f-close { background: none; font-size: 18px; line-height: 1; padding: 0 4px; opacity: .7; min-width: 0; }
+    #f-close:hover { opacity: 1; background: none; }
+    #f-day { font-size: 12px; font-weight: 400; color: #ffd98a; margin-left: 6px; }
     #info h2 { margin: 0 0 2px; font-size: 16px; }
     #info .kind { opacity: .7; font-size: 12px; }
     #info .row { margin-top: 6px; }
     #i-log { white-space: pre-line; font-size: 11px; opacity: .8; margin-top: 8px; border-top: 1px solid rgba(255,255,255,.2); padding-top: 6px; font-variant-numeric: tabular-nums; }
     #info .btns { display: flex; gap: 4px; margin-top: 8px; }
-    #first-btn { margin-top: 8px; width: 100%; background: #3a63b8; font-weight: 600; }
-    #first-panel { display: none; position: fixed; bottom: 48px; right: 12px; width: 340px; max-height: calc(100vh - 80px); overflow: auto; color: #fff; background: rgba(10, 20, 30, .72); padding: 12px 14px; border-radius: 10px; backdrop-filter: blur(4px); font-size: 13px; }
+    #first-btn { background: #3a63b8; font-weight: 600; }
+    #first-panel { position: fixed; bottom: 48px; right: 12px; width: 340px; max-height: calc(100vh - 80px); overflow: auto; color: #fff; background: rgba(10, 20, 30, .72); padding: 12px 14px; border-radius: 10px; backdrop-filter: blur(4px); font-size: 13px; }
     #first-panel h2 { margin: 0 0 6px; font-size: 16px; }
     #first-panel label { display: block; margin-top: 6px; font-size: 12px; opacity: .85; }
     #first-panel input[type=password], #first-panel input[type=number], #first-panel select { width: 100%; box-sizing: border-box; margin-top: 2px; padding: 4px 6px; border-radius: 6px; border: 0; background: rgba(255,255,255,.9); }
@@ -50,6 +68,7 @@
   <div id="hud">
     <h1>Voxel World</h1>
     <div id="clockrow"><span id="clock">--:--</span><span id="phase"></span></div>
+    <div id="daycount">Jour 1 de First</div>
     <div id="controls">
       <button id="pause" title="Pause">⏸</button>
       <button data-speed="1" class="on">x1</button>
@@ -58,7 +77,7 @@
     </div>
     <input id="time" type="range" min="0" max="999" value="300" title="Heure de la journée" />
     <div id="counts"></div>
-    <button id="first-btn">First</button>
+    <div id="hudbtns"><button id="first-btn" title="Ouvrir le panneau de First">First</button><button id="recenter" title="Recentrer la caméra sur First (touche F)">Recentrer</button></div>
     <div id="seedrow">Graine du monde : <span id="seed"></span></div>
   </div>
   <div id="info">
@@ -70,7 +89,7 @@
     <div class="btns"><button id="follow">Suivre</button><button id="close">Fermer</button></div>
   </div>
   <div id="first-panel">
-    <h2>First</h2>
+    <div class="head"><h2>First<span id="f-day"></span></h2><button id="f-close" title="Fermer">×</button></div>
     <div>État : <b id="f-state"></b></div>
     <label>Cerveau<select id="f-brain"><option value="emergent">Esprit émergent (gratuit, intégré)</option><option value="claude">Claude (clé API payante)</option></select></label>
     <div id="f-claude" style="display:none">
@@ -82,14 +101,14 @@
     <label>Modèle<select id="f-model"></select></label>
     <label>Plafond de dépense pour cette session ($)<input id="f-budget" type="number" min="0.1" step="0.5" value="1" /></label>
     </div>
-    <div class="btns" style="display:flex;gap:4px;margin-top:8px"><button id="f-wake">Réveiller First</button><button id="f-pause">Pause</button><button id="f-follow">Suivre</button><button id="f-forget" title="Effacer la mémoire de First">Oublier</button></div>
+    <div class="btns" style="display:flex;gap:4px;margin-top:8px"><button id="f-wake">Réveiller First</button><button id="f-pause">Pause</button><button id="f-follow" title="Recentrer la caméra sur First (touche F)">Recentrer</button><button id="f-forget" title="Effacer la mémoire de First">Oublier</button></div>
     <div id="f-status"></div>
     <div id="f-stats" class="small"></div>
     <div id="f-thought"></div>
     <pre id="f-mind"></pre>
     <div id="f-log"></div>
   </div>
-  <div id="help">Clic gauche : tourner · Molette : zoom · Clic droit : se déplacer · Clic sur une créature : la suivre</div>
+  <div id="help">Clic gauche : tourner · Molette : zoom · Clic droit : se déplacer · Clic sur une créature : la suivre · F : recentrer sur First</div>
   <script type="module">
 import * as THREE from 'three';
 import Anthropic from '@anthropic-ai/sdk';
@@ -1296,13 +1315,184 @@ class Life {
   markEaten(x, z) { (this.eaten ||= new Map()).set(`${x},${z}`, this.sky.hours()); }
   isEaten(x, z) { const t = this.eaten?.get(`${x},${z}`); return t !== undefined && this.sky.hours() - t < 24; }
 
-  update(dt) { for (const e of this.entities) e.update(dt); }
+  update(dt) { for (const e of this.entities) e.update(dt); this.items?.update(); }
 
   counts() {
     const c = {};
     for (const e of this.entities) c[e.kind] = (c[e.kind] || 0) + 1;
     return c;
   }
+}
+
+// ===== items.js =====
+// Matériaux que First peut trouver, et ce qu'on peut en faire.
+// First ne connaît pas les recettes : il doit les découvrir en essayant, en observant ou en écoutant les autres.
+
+// Propriétés que First perçoit en manipulant un objet : c'est sur elles que naissent ses idées
+const ITEMS = {
+  branche: { nom: 'une branche', tags: ['bois', 'combustible', 'long'], color: 0x7a5530, size: [0.12, 0.12, 0.8] },
+  pierre: { nom: 'une pierre', tags: ['dur', 'lourd'], color: 0x8d9095, size: [0.3, 0.22, 0.3] },
+  silex: { nom: 'un silex', tags: ['dur', 'tranchant', 'étincelle'], color: 0x2f3236, size: [0.22, 0.14, 0.16] },
+  fibres: { nom: 'des fibres', tags: ['souple', 'liant'], color: 0x9fbf4a, size: [0.1, 0.6, 0.1] },
+  argile: { nom: "de l'argile", tags: ['malléable', 'humide'], color: 0xa8643c, size: [0.3, 0.18, 0.28] },
+  coquillage: { nom: 'un coquillage', tags: ['joli', 'creux'], color: 0xf4d9d0, size: [0.2, 0.1, 0.18] },
+  plume: { nom: 'une plume', tags: ['joli', 'léger'], color: 0xf7f7f7, size: [0.06, 0.04, 0.4] },
+  laine: { nom: 'de la laine', tags: ['chaud', 'doux', 'liant'] },
+  // Créations
+  corde: { nom: 'une corde', tags: ['liant', 'long', 'souple'], creation: true },
+  outil: { nom: 'un outil tranchant', tags: ['tranchant', 'dur'], creation: true },
+  bol: { nom: "un bol d'argile", tags: ['contenant', 'creux'], creation: true },
+  'bol plein': { nom: "un bol d'eau", tags: ['contenant', 'eau'], creation: true },
+  collier: { nom: 'un collier', tags: ['joli', 'cadeau'], creation: true },
+  amulette: { nom: 'une amulette', tags: ['joli', 'cadeau'], creation: true },
+  couverture: { nom: 'une couverture', tags: ['chaud', 'doux'], creation: true },
+};
+const nomDe = (t) => ITEMS[t]?.nom || t;
+
+// Combinaisons qui marchent (clé triée « a+b »). Tout le reste échoue.
+const RECIPES = {
+  'pierre+silex': { make: 'feu', need: { branche: 2 }, idee: 'Frapper un silex contre une pierre près de branches, ça fait du feu.' },
+  'branche+silex': { make: 'outil', consume: ['branche', 'silex'], idee: 'Un silex fixé sur une branche, ça fait un outil tranchant.' },
+  'fibres+fibres': { make: 'corde', consume: ['fibres', 'fibres'], idee: 'Des fibres tressées, ça fait une corde.' },
+  'branche+corde': { make: 'abri', need: { branche: 3 }, idee: 'Des branches liées avec une corde, ça fait un abri.' },
+  'argile+argile': { make: 'bol', consume: ['argile', 'argile'], idee: "Deux mottes d'argile, ça fait un bol pour porter l'eau." },
+  'coquillage+fibres': { make: 'collier', consume: ['coquillage', 'fibres'], idee: 'Un coquillage enfilé sur des fibres, ça fait un collier.' },
+  'coquillage+plume': { make: 'amulette', consume: ['coquillage', 'plume'], idee: 'Une plume et un coquillage, ça fait une amulette.' },
+  'fibres+laine': { make: 'couverture', consume: ['fibres', 'laine'], idee: 'La laine tissée avec des fibres, ça fait une couverture.' },
+};
+const recipeKey = (a, b) => [a, b].sort().join('+');
+
+const MAKE_NAMES = { feu: 'un feu', abri: 'un abri de branches', outil: 'un outil tranchant', corde: 'une corde', bol: "un bol d'argile", collier: 'un collier', amulette: 'une amulette', couverture: 'une couverture' };
+const creationName = (m) => MAKE_NAMES[m] || m;
+
+// Où pousse chaque matériau
+const SPAWN = [
+  ['branche', 45, (w, x, z, h) => w.get(x, h, z) === GRASS && near(w, x, z, 2, (a, b) => w.get(a, w.surfaceHeight(a, b) + 1, b) === WOOD)],
+  ['pierre', 35, (w, x, z, h) => (w.get(x, h, z) === STONE && h < 20) || (w.get(x, h, z) === SAND)],
+  ['silex', 10, (w, x, z, h) => w.get(x, h, z) === STONE && h < 22],
+  ['fibres', 30, (w, x, z, h) => w.get(x, h, z) === GRASS && near(w, x, z, 3, (a, b) => w.isWater(a, b))],
+  ['argile', 16, (w, x, z, h) => w.get(x, h, z) === SAND && near(w, x, z, 1, (a, b) => w.isWater(a, b))],
+  ['coquillage', 12, (w, x, z, h) => w.get(x, h, z) === SAND],
+  ['plume', 10, (w, x, z, h) => w.get(x, h, z) === GRASS],
+];
+function near(w, x, z, r, test) {
+  for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) if (test(x + dx, z + dz)) return true;
+  return false;
+}
+
+const itemBox = new THREE.BoxGeometry(1, 1, 1);
+
+class Items {
+  constructor(world, life, scene, seed) {
+    this.world = world; this.life = life;
+    this.group = new THREE.Group();
+    scene.add(this.group);
+    this.list = [];
+    this.structures = [];
+    const rand = mulberry32(seed * 7 + 11);
+    let id = 1;
+    for (const [type, count, ok] of SPAWN) {
+      let placed = 0;
+      for (let tries = 0; tries < 6000 && placed < count; tries++) {
+        const x = 3 + Math.floor(rand() * (world.size - 6)), z = 3 + Math.floor(rand() * (world.size - 6));
+        const h = world.surfaceHeight(x, z);
+        if (world.standHeight(x, z) !== h || h < world.waterLevel || world.get(x, h + 1, z)) continue;
+        if (!ok(world, x, z, h) || this.list.some((i) => i.x === x + 0.5 && i.z === z + 0.5)) continue;
+        this.list.push(this.makeItem(id++, type, x + 0.5, z + 0.5, h + 1, rand));
+        placed++;
+      }
+    }
+  }
+
+  makeItem(id, type, x, z, y, rand = Math.random) {
+    const def = ITEMS[type];
+    const m = new THREE.Mesh(itemBox, new THREE.MeshLambertMaterial({ color: def.color }));
+    m.scale.set(...def.size);
+    const p = this.world.toScene(x + (rand() - 0.5) * 0.4, z + (rand() - 0.5) * 0.4);
+    m.position.set(p.x, y + def.size[1] / 2, p.z);
+    m.rotation.y = rand() * Math.PI;
+    m.castShadow = true;
+    this.group.add(m);
+    return { id, type, x, z, y, mesh: m, taken: false, back: 0 };
+  }
+
+  // Objets visibles autour d'une position
+  around(x, z, r) { return this.list.filter((i) => !i.taken && Math.hypot(i.x - x, i.z - z) <= r); }
+  get(id) { return this.list.find((i) => i.id === id); }
+
+  take(item) {
+    item.taken = true;
+    item.mesh.visible = false;
+    item.back = this.life.sky.hours() + 36; // repousse au bout d'un jour et demi
+  }
+
+  update() {
+    const h = this.life.sky.hours();
+    for (const i of this.list) if (i.taken && h > i.back) { i.taken = false; i.mesh.visible = true; }
+    for (const s of this.structures) if (s.type === 'feu') {
+      const k = 1 + Math.sin(performance.now() / 90 + s.x) * 0.12;
+      s.mesh.userData.flame.scale.set(k, 1 / k, k);
+      s.mesh.userData.light.intensity = 9 * k;
+    }
+    // Les feux s'éteignent au matin
+    this.structures = this.structures.filter((s) => {
+      if (s.type === 'feu' && (h > s.until)) { this.group.remove(s.mesh); return false; }
+      return true;
+    });
+  }
+
+  build(type, x, z) {
+    const w = this.world, y = (w.standHeight(x, z) ?? w.surfaceHeight(Math.floor(x), Math.floor(z))) + 1;
+    const p = w.toScene(x, z);
+    let mesh;
+    if (type === 'feu') {
+      mesh = campfireModel();
+      mesh.userData.light.intensity = 9;
+    } else {
+      // Abri de branches : quelques perches penchées et un toit de feuillage
+      mesh = new THREE.Group();
+      const wood = new THREE.MeshLambertMaterial({ color: 0x7a5530 }), leaf = new THREE.MeshLambertMaterial({ color: 0x4f8f3a });
+      for (const dx of [-0.9, 0, 0.9]) {
+        const s = new THREE.Mesh(itemBox, wood); s.scale.set(0.12, 2.0, 0.12); s.position.set(dx, 0.8, -0.3); s.rotation.x = 0.6; s.castShadow = true; mesh.add(s);
+      }
+      const roof = new THREE.Mesh(itemBox, leaf); roof.scale.set(2.3, 0.15, 1.9); roof.position.set(0, 1.0, -0.05); roof.rotation.x = 0.6; roof.castShadow = true; mesh.add(roof);
+    }
+    mesh.position.set(p.x, y, p.z);
+    this.group.add(mesh);
+    const s = { type, x, z, mesh, until: type === 'feu' ? this.life.sky.hours() + 12 : Infinity };
+    this.structures.push(s);
+    return s;
+  }
+  nearest(type, x, z, r) {
+    let best = null;
+    for (const s of this.structures) if (s.type === type) { const d = Math.hypot(s.x - x, s.z - z); if (d <= r && (!best || d < best.d)) best = { s, d }; }
+    return best?.s || null;
+  }
+}
+
+// Tente d'assembler deux objets de l'inventaire. Renvoie le texte et ce qui a été créé.
+function craft(first, a, b) {
+  const inv = first.inventory, key = recipeKey(a, b), r = RECIPES[key];
+  const count = (t) => inv.filter((x) => x === t).length;
+  const remove = (t, n = 1) => { for (let i = 0; i < n; i++) { const k = inv.indexOf(t); if (k >= 0) inv.splice(k, 1); } };
+  if (a === b && count(a) < 2) return { ok: false, text: `Il te faudrait deux fois ${nomDe(a)}.` };
+  if (!inv.includes(a) || !inv.includes(b)) return { ok: false, text: "Tu n'as pas ces objets sur toi." };
+  if (!r) {
+    const ta = ITEMS[a].tags, tb = ITEMS[b].tags;
+    const why = ta.includes('dur') && tb.includes('dur') ? 'Les deux sont durs, rien ne se passe.' : ta.includes('souple') || tb.includes('souple') ? "Tu les attaches ensemble, mais ça ne sert à rien." : 'Ils ne tiennent pas ensemble.';
+    return { ok: false, text: `Tu essaies d'assembler ${nomDe(a)} et ${nomDe(b)}. ${why}` };
+  }
+  for (const [t, n] of Object.entries(r.need || {})) {
+    if (count(t) < n) {
+      if (r.make === 'feu') return { ok: false, partial: true, text: `Tu frappes le silex contre la pierre : des étincelles jaillissent ! Mais il n'y a rien à faire brûler.` };
+      return { ok: false, partial: true, text: `L'idée semble bonne, mais il te manque ${n - count(t)} ${t}${n - count(t) > 1 ? 's' : ''}.` };
+    }
+  }
+  if (r.make === 'feu') { remove('branche', 2); first.life.items.build('feu', first.x + Math.sin(first.heading) * 1.6, first.z + Math.cos(first.heading) * 1.6); return { ok: true, make: 'feu', text: 'Tu frappes le silex contre la pierre. Une étincelle tombe sur les branches... Une flamme naît ! Tu as fait du feu.' }; }
+  if (r.make === 'abri') { remove('branche', 3); remove('corde'); first.life.items.build('abri', first.x, first.z); return { ok: true, make: 'abri', text: "Tu plantes les branches, tu les lies avec la corde, tu couvres de feuillage : un abri se dresse devant toi." }; }
+  for (const t of r.consume) remove(t);
+  inv.push(r.make);
+  return { ok: true, make: r.make, text: `Tu assembles ${nomDe(a)} et ${nomDe(b)}... Tu as fabriqué ${creationName(r.make)} !` };
 }
 
 // ===== first.js =====
@@ -1344,6 +1534,7 @@ class First extends Human {
     this.known = new Map();      // lieux découverts
     this.met = new Set();        // noms des êtres rencontrés
     this.notes = [];             // notes que First choisit de garder
+    this.inventory = [];         // ce qu'il porte (10 objets au plus)
     this.history = [];           // actions récentes et leurs résultats
     this.action = null;
     this.pendingResult = 'Tu viens d\'apparaître dans ce monde. Tu ne sais rien de lui.';
@@ -1352,6 +1543,7 @@ class First extends Human {
     this.model.add(this.bubble);
     this.bubbleTimer = 0;
     this.seenTick = 0;
+    this.bornDay = life.sky.day; // jour de naissance, pour le compteur de jours
     this.setState('attend son réveil');
     this.markSeen();
   }
@@ -1359,10 +1551,12 @@ class First extends Human {
   // ---------- Mémoire durable (sauvegardée dans le navigateur) ----------
   save() {
     const data = {
-      x: this.x, z: this.z, notes: this.notes, history: this.history, met: [...this.met],
+      x: this.x, z: this.z, notes: this.notes, inventory: this.inventory,
+      abris: this.life.items?.structures.filter((s) => s.type === 'abri').map((s) => [s.x, s.z]), history: this.history, met: [...this.met],
       known: [...this.known.keys()], log: this.log.slice(-40), pendingResult: this.pendingResult,
       seen: btoa(String.fromCharCode(...this.compressSeen())),
       mind: this.mind?.serialize?.(),
+      day: this.life.sky.day, time: this.life.sky.time, bornDay: this.bornDay,
     };
     localStorage.setItem('vw-first-' + this.world.seed, JSON.stringify(data));
   }
@@ -1377,10 +1571,15 @@ class First extends Human {
     try {
       const d = JSON.parse(raw);
       if (this.world.standHeight(d.x, d.z) !== null) { this.x = d.x; this.z = d.z; }
+      this.inventory = d.inventory || [];
+      this.savedAbris = d.abris || [];
       this.notes = d.notes || []; this.history = d.history || []; this.met = new Set(d.met || []);
       for (const name of d.known || []) { const p = this.life.pois.find((q) => q.name === name); if (p) this.known.set(name, p); }
       this.log = d.log || []; this.pendingResult = d.pendingResult || this.pendingResult;
       this.savedMind = d.mind || null;
+      // Le temps du monde reprend là où il s'était arrêté
+      if (Number.isFinite(d.day)) { this.life.sky.day = d.day; this.life.sky.time = d.time ?? this.life.sky.time; }
+      this.bornDay = Number.isFinite(d.bornDay) ? d.bornDay : 0;
       const bits = Uint8Array.from(atob(d.seen || ''), (c) => c.charCodeAt(0));
       this.seenCount = 0;
       for (let i = 0; i < this.seen.length; i++) { this.seen[i] = (bits[i >> 3] >> (i & 7)) & 1; this.seenCount += this.seen[i]; }
@@ -1573,6 +1772,36 @@ class First extends Human {
         this.setState(name === 'boire' ? 'va boire' : 'va manger', name === 'manger' ? a.food : '');
         break;
       }
+      case 'couper': case 'remplir': {
+        if (name === 'couper' && !this.inventory.includes('outil')) return this.finish("Il te faudrait quelque chose de tranchant pour couper une branche."), null;
+        if (name === 'remplir' && !this.inventory.includes('bol')) return this.finish("Tu n'as rien pour porter de l'eau."), null;
+        if (input.x !== undefined && Math.hypot(input.x - this.x, input.z - this.z) > 0.8 && !this.goTo(input.x, input.z)) return this.finish('Tu ne trouves pas de chemin pour y aller.'), null;
+        this.setState(name === 'couper' ? 'va couper une branche' : 'va remplir son bol');
+        break;
+      }
+      case 'ramasser': {
+        const it = this.life.items.get(input.objet);
+        if (!it || it.taken) return this.finish("Il n'y a plus rien à ramasser ici."), null;
+        if (this.inventory.length >= 10) return this.finish('Tes mains sont pleines : tu portes déjà dix objets.'), null;
+        a.item = it;
+        if (Math.hypot(it.x - this.x, it.z - this.z) > 0.8 && !this.goTo(it.x, it.z)) return this.finish('Tu ne trouves pas de chemin pour y aller.'), null;
+        this.setState('va ramasser', nomDe(it.type));
+        break;
+      }
+      case 'assembler':
+        if (!this.inventory.includes(input.a) || !this.inventory.includes(input.b)) return this.finish("Tu n'as pas ces objets sur toi."), null;
+        this.setState('bricole', `${input.a} + ${input.b}`);
+        break;
+      case 'boire_bol':
+        if (!this.inventory.includes('bol plein')) return this.finish("Ton bol est vide."), null;
+        this.setState('boit', 'dans son bol');
+        break;
+      case 'offrir': {
+        const e = this.findBeing(input.cible);
+        if (!e || !this.inventory.includes(input.objet)) return this.finish("Tu ne peux pas offrir ça."), null;
+        a.target = e; this.setState('va offrir', nomDe(input.objet));
+        break;
+      }
       case 'suivre': {
         const e = this.findBeing(input.cible);
         if (!e) return this.finish('Tu ne vois plus cet être.'), null;
@@ -1604,10 +1833,34 @@ class First extends Human {
           if (this.followPath(2.4, dt)) this.finish(a.place ? `Tu es arrivé : ${a.place.name}.` : 'Tu as fini de marcher.');
           else if (a.t > 45) { this.path = null; this.finish('Tu t\'arrêtes, le chemin était trop long.'); }
           break;
-        case 's_approcher': case 'parler': case 'caresser': {
+        case 'couper': case 'remplir': case 'ramasser': {
+          if (this.path) { if (this.followPath(2.4, dt) === false && a.t > 40) { this.path = null; this.finish("Tu n'arrives pas à y parvenir."); } break; }
+          if (!a.workT) { a.workT = a.t; this.setState(a.name === 'couper' ? 'coupe une branche' : a.name === 'remplir' ? 'remplit son bol' : 'ramasse', a.item ? nomDe(a.item.type) : ''); }
+          if (a.t - a.workT > (a.name === 'ramasser' ? 1 : 3)) {
+            if (a.name === 'couper') { this.inventory.push('branche', 'branche'); this.finish("Avec ton outil, tu coupes deux belles branches dans l'arbre.", { plaisir: 0.15, objet: 'branche' }); }
+            else if (a.name === 'remplir') { this.inventory[this.inventory.indexOf('bol')] = 'bol plein'; this.finish("Tu plonges le bol dans l'eau : le voilà plein. Tu pourras boire plus tard, loin de l'eau.", { plaisir: 0.1 }); }
+            else {
+              if (a.item.taken) { this.finish("Quelqu'un est passé avant toi, il n'y a plus rien."); break; }
+              this.life.items.take(a.item); this.inventory.push(a.item.type);
+              this.finish(`Tu ramasses ${nomDe(a.item.type)}. Tu le tournes dans tes mains : ${ITEMS[a.item.type].tags.join(', ')}.`, { plaisir: 0.05, ennui: -0.04, objet: a.item.type });
+            }
+          }
+          break;
+        }
+        case 'assembler':
+          this.heading += Math.sin(a.t * 6) * dt * 0.5;
+          if (a.t > 3) {
+            const r = craft(this, a.input.a, a.input.b);
+            this.finish(r.text, { plaisir: r.ok ? 0.5 : r.partial ? 0.05 : -0.1, ennui: r.ok ? -0.35 : -0.05, creation: r.make, ok: r.ok, partial: r.partial, combo: recipeKey(a.input.a, a.input.b) });
+          }
+          break;
+        case 'boire_bol':
+          if (a.t > 2) { this.inventory[this.inventory.indexOf('bol plein')] = 'bol'; this.finish("Tu bois l'eau de ton bol. Ta soif s'apaise, même loin de la rivière.", { soif: -0.5, plaisir: 0.25 }); }
+          break;
+        case 's_approcher': case 'parler': case 'caresser': case 'offrir': {
           const e = a.target, d = this.dist(e);
           const reach = a.name === 's_approcher' ? 2.2 : 1.8;
-          if (d <= reach) { this.path = null; this.interact(a, e); break; }
+          if (d <= reach) { this.path = null; if (a.name === 'offrir') this.give(a, e); else this.interact(a, e); break; }
           if (a.t > 30) { this.path = null; this.finish(`Tu n'arrives pas à rejoindre ${this.beingName(e)}.`); break; }
           if (!a.repath || a.t > a.repath) { a.repath = a.t + 1.5; if (!this.goTo(e.x, e.z)) { this.finish(`Impossible d'atteindre ${this.beingName(e)}.`); break; } }
           this.followPath(a.name === 's_approcher' ? 2.6 : 2.4, dt);
@@ -1671,6 +1924,22 @@ class First extends Human {
     this.setState(this.state, `pense : ${text}`);
   }
 
+  give(a, e) {
+    this.heading = Math.atan2(e.x - this.x, e.z - this.z);
+    const obj = a.input.objet;
+    this.inventory.splice(this.inventory.indexOf(obj), 1);
+    if (e.kind !== 'PNJ') return this.finish(`Tu poses ${nomDe(obj)} devant ${this.beingName(e)}, qui le renifle et s'en va.`, { plaisir: -0.05 });
+    e.talkTimer = 6; e.talkWith = this;
+    this.met.add(e.name);
+    const short = e.name.split(' ')[0];
+    const reply = ITEMS[obj]?.tags.includes('cadeau')
+      ? (short === 'Mira' ? `Mira ouvre de grands yeux : « C'est toi qui l'as fait ? Il est magnifique ! Merci, First. »` : `Aldo tourne ${nomDe(obj)} entre ses doigts calleux : « Ça alors... Personne ne m'avait jamais rien offert. Merci. »`)
+      : `${short} accepte ${nomDe(obj)} avec un sourire poli.`;
+    e.setState(e.state, `reçoit ${nomDe(obj)} de First`);
+    const gift = ITEMS[obj]?.tags.includes('cadeau');
+    return this.finish(`Tu offres ${nomDe(obj)} à ${short}. ${reply}`, { social: -0.4, relation: gift ? 0.35 : 0.08, plaisir: gift ? 0.5 : 0.1, cible: e });
+  }
+
   interact(a, e) {
     this.heading = Math.atan2(e.x - this.x, e.z - this.z);
     if (a.name === 's_approcher') {
@@ -1678,7 +1947,11 @@ class First extends Human {
       return this.finish(`Tu es à côté de ${this.beingName(e)}.`, { social: e.kind === 'PNJ' ? -0.08 : -0.04, cible: e });
     }
     if (a.name === 'caresser') {
-      if (e.kind === 'Mouton') return this.finish(e.state === 'dort' ? 'Le mouton dort, il ne bouge pas. Sa laine est chaude.' : 'Le mouton se laisse caresser. Sa laine est épaisse et douce. Il bêle doucement.', { social: -0.12, plaisir: e.state === 'dort' ? 0.1 : 0.25, relation: 0.1, cible: e });
+      if (e.kind === 'Mouton') {
+        const wool = Math.random() < 0.35 && this.inventory.length < 10;
+        if (wool) this.inventory.push('laine');
+        return this.finish((e.state === 'dort' ? 'Le mouton dort, il ne bouge pas. Sa laine est chaude.' : 'Le mouton se laisse caresser. Sa laine est épaisse et douce. Il bêle doucement.') + (wool ? ' Un flocon de laine reste dans ta main.' : ''), { social: -0.12, plaisir: e.state === 'dort' ? 0.1 : 0.25, relation: 0.1, cible: e, objet: wool ? 'laine' : undefined });
+      }
       if (e.kind === 'Lapin') return this.finish('Le lapin bondit hors de portée avant que ta main ne le touche.', { plaisir: -0.1, relation: -0.05, cible: e });
       e.talkTimer = 4; e.talkWith = this;
       return this.finish(`${this.met.has(e.name) ? e.name : 'L\'humain'} recule d'un pas, surpris : « Hé ! On se connaît à peine ! »`, { plaisir: -0.15, relation: -0.12, cible: e });
@@ -1688,13 +1961,13 @@ class First extends Human {
     if (e.kind === 'Lapin') return this.finish('Le lapin remue le nez et te fixe, sans rien répondre.', { social: -0.02, cible: e });
     if (e.kind === 'Mouton') return this.finish('Le mouton te regarde et fait « Bêêê ».', { social: -0.06, plaisir: 0.05, cible: e });
     const before = this.known.size;
-    this.annoyed = false;
+    this.annoyed = false; this.heardIdea = null;
     const asleep = e.state === 'dort';
     const reply = npcReply(e, msg, this);
     e.talkTimer = 6; e.talkWith = this;
     e.setState(e.state, `parle avec First`);
     const info = this.known.size - before;
-    const effect = asleep ? { social: -0.02, cible: e } : this.annoyed ? { social: -0.1, relation: -0.12, plaisir: -0.2, cible: e } : { social: -0.35, relation: 0.12, plaisir: 0.15, info, ennui: info ? -0.3 : -0.05, cible: e };
+    const effect = asleep ? { social: -0.02, cible: e } : this.annoyed ? { social: -0.1, relation: -0.12, plaisir: -0.2, cible: e } : { social: -0.35, relation: 0.12, plaisir: 0.15, info: info + (this.heardIdea ? 1 : 0), ennui: info || this.heardIdea ? -0.3 : -0.05, cible: e, idee: this.heardIdea };
     return this.finish(`Tu dis : « ${msg} »\n${reply}`, effect);
   }
 }
@@ -1724,6 +1997,16 @@ function npcReply(npc, msg, first) {
   if (npc.state === 'dort') {
     if (firstTime) first.met.delete(npc.name);
     return npc.name.startsWith('Aldo') ? 'L\'humain au chapeau dort profondément. Il marmonne quelque chose à propos de moutons.' : 'L\'humaine dort près des braises. Elle ne répond pas.';
+  }
+  // Savoir-faire : on peut leur demander ce qu'on fait avec un objet
+  const asked = Object.keys(ITEMS).find((t) => m.includes(t)) || (/feu/.test(m) ? 'silex' : null);
+  if (!firstTime && asked && /faire|sert|utiliser|comment|feu|fabriqu/.test(m)) {
+    const knows = npc.name.startsWith('Aldo') ? ['fibres+fibres', 'fibres+laine', 'argile+argile', 'branche+silex'] : ['pierre+silex', 'coquillage+plume', 'coquillage+fibres', 'branche+corde'];
+    const known = first.mind?.ideas || {};
+    const k = knows.find((r) => r.split('+').includes(asked) && !known[r]) || knows.find((r) => r.split('+').includes(asked));
+    const who = npc.name.split(' ')[0];
+    if (k) { first.heardIdea = { key: k, from: who, text: RECIPES[k].idee }; return `${who} : « ${RECIPES[k].idee} »`; }
+    return `${who} hausse les épaules : « ${cap1(nomDe(asked))} ? Je ne sais pas trop. Essaie de l'assembler avec autre chose. »`;
   }
   if (npc.name.startsWith('Aldo')) {
     const hut = first.life.pois.find((p) => p.name === 'la cabane du berger');
@@ -1759,6 +2042,8 @@ function npcReply(npc, msg, first) {
   const lines = ['Mira : « Le vent tourne, demain il fera beau. »', 'Mira : « Ce monde est plus grand qu\'il n\'y paraît. »', 'Mira sourit sans répondre et regarde l\'horizon.', 'Mira : « Tu poses beaucoup de questions, toi ! »'];
   return lines[npc.metFirst % lines.length];
 }
+
+const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 // ===== brain.js =====
 // Le cerveau de First : à chaque décision, Claude reçoit ce que First perçoit et choisit une action.
@@ -1922,6 +2207,12 @@ class Brain {
 // - des liens avec chaque être, et des lieux à lui, qu'il nomme lui-même
 // Rien de tout cela ne dit à First quoi faire : ses choix naissent de ces ingrédients.
 
+// Ce que chaque besoin fait rechercher dans les objets : c'est le moteur des idées
+const NEED_TAGS = {
+  peur: ['combustible', 'étincelle', 'chaud'], fatigue: ['chaud', 'doux', 'long', 'liant'], soif: ['contenant', 'creux', 'malléable'],
+  solitude: ['joli', 'cadeau'], faim: ['tranchant'], ennui: [],
+};
+
 const NEEDS = ['faim', 'soif', 'fatigue', 'solitude', 'ennui', 'peur'];
 const RDIRS = DIRECTIONS.map((_, i) => { const a = (i * Math.PI) / 4; return [Math.sin(a), -Math.cos(a)]; });
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -1933,7 +2224,7 @@ const rnd = (a, b) => a + Math.random() * (b - a);
 const PRIORS = {
   boire: { soif: 0.5 }, manger: { faim: 0.2 }, dormir: { fatigue: 0.5, peur: 0.1 },
   parler: { solitude: 0.3, ennui: 0.1 }, suivre: { solitude: 0.15 }, caresser: { solitude: 0.1 },
-  approcher: { ennui: 0.05, solitude: 0.05 }, explorer: { ennui: 0.3 }, visiter: { ennui: 0.35 },
+  approcher: { ennui: 0.05, solitude: 0.05 }, ramasser: { ennui: 0.06 }, assembler: { ennui: 0.12 }, couper: {}, remplir: {}, boire_bol: { soif: 0.45 }, offrir: { solitude: 0.3 }, explorer: { ennui: 0.3 }, visiter: { ennui: 0.35 },
   observer: { ennui: 0.1 }, repos: { fatigue: 0.08 }, aller: { }, rejoindre: { solitude: 0.25, peur: 0.2 },
 };
 
@@ -1962,6 +2253,8 @@ const FACTS = {
   'dormir:compagnie': ["On dort mieux quand quelqu'un est près de soi.", null],
   'dormir:cabane': ["Dormir contre la cabane d'Aldo, c'est rassurant.", "Aldo n'aime pas que je dorme chez lui."],
   'dormir:dehors': [null, "Dormir seul à découvert, c'est inquiétant."],
+  'dormir:abri': ['Mon abri me protège la nuit.', null],
+  boire_bol: ['Avec mon bol, je peux boire loin de la rivière.', null],
 };
 const AVERSION = {
   'manger:fleur jaune': 'Pas les fleurs jaunes, elles m\'ont rendu malade.',
@@ -1994,6 +2287,9 @@ class Mind {
     this.factKeys = {};
     this.memories = [];   // souvenirs marquants
     this.lastSeen = {};
+    this.ideas = {};        // idées de combinaisons : entendues, observées ou imaginées
+    this.inventions = [];   // ce qu'il a réussi à créer
+    this.inspiration = {};  // propriétés qui l'intriguent depuis une observation
     this.lastSeenCount = first.seenCount;
     this.lastDisc = (first.discoveries || []).length;
     this.current = null;
@@ -2015,6 +2311,16 @@ class Mind {
     this.cooldown -= dt;
     // Repère les PNJ qu'il voit
     for (const e of f.life.entities) if (e.kind === 'PNJ' && f.met.has(e.name) && f.dist(e) < 20) this.lastSeen[e.name] = { x: e.x, z: e.z, h };
+    // Voir le feu de Mira dans la nuit l'intrigue
+    if (this.running && !this.inspiredFire) {
+      const mira = f.life.entities.find((e) => e.name?.startsWith('Mira'));
+      if (mira?.fire?.visible && f.dist(mira) < 14) {
+        this.inspiredFire = true;
+        this.inspiration['combustible'] = (this.inspiration['combustible'] || 0) + 1;
+        this.inspiration['étincelle'] = (this.inspiration['étincelle'] || 0) + 1;
+        this.remember('Un feu brille près de Mira. La lumière chasse la nuit... Comment fait-elle ?', 0.3);
+      }
+    }
     // Interrompt une marche si un inconnu apparaît
     if (this.running && f.action && ['marcher', 'aller_vers_lieu'].includes(f.action.name)) {
       const stranger = f.life.entities.find((e) => e.kind === 'PNJ' && e.state !== 'dort' && !f.met.has(e.name) && f.dist(e) < 12);
@@ -2072,6 +2378,8 @@ class Mind {
     const near = (e, r) => Math.hypot(e.x - x, e.z - z) < r;
     const mira = life.entities.find((e) => e.name?.startsWith('Mira'));
     if (mira && mira.fire?.visible && near(mira, 6)) return 'feu';
+    if (life.items?.nearest('feu', x, z, 4)) return 'feu';
+    if (life.items?.nearest('abri', x, z, 2.5)) return 'abri';
     if (hut && Math.hypot(hut.door.x - x, hut.door.z - z) < 7) return 'cabane';
     if (life.entities.some((e) => e.kind === 'PNJ' && near(e, 5))) return 'compagnie';
     if (life.entities.filter((e) => e.kind === 'Mouton' && near(e, 6)).length >= 3) return 'troupeau';
@@ -2115,7 +2423,9 @@ class Mind {
     // Dormir, ou chercher un endroit sûr pour la nuit
     if (night) {
       const here = this.shelter();
-      add({ key: `dormir:${here}`, prior: 'dormir', name: 'dormir', input: {}, dist: 0, shelter: here, intent: here === 'dehors' ? 'Je vais dormir ici.' : { feu: 'Je dors près du feu.', cabane: "Je dors contre la cabane d'Aldo.", compagnie: 'Je dors près de quelqu\'un.', troupeau: 'Je dors au milieu des moutons.' }[here] });
+      add({ key: `dormir:${here}`, prior: 'dormir', name: 'dormir', input: {}, dist: 0, shelter: here, intent: here === 'dehors' ? (this.first.inventory.includes('couverture') ? 'Je dors ici, enroulé dans ma couverture.' : 'Je vais dormir ici.') : { feu: 'Je dors près du feu.', abri: 'Je dors dans mon abri.', cabane: "Je dors contre la cabane d'Aldo.", compagnie: 'Je dors près de quelqu\'un.', troupeau: 'Je dors au milieu des moutons.' }[here] });
+      const myAbri = f.life.items?.structures.find((st) => st.type === 'abri');
+      if (here !== 'abri' && myAbri && Math.hypot(myAbri.x - f.x, myAbri.z - f.z) < 45) add({ key: 'rejoindre:abri', prior: 'rejoindre', valueKey: 'dormir:abri', name: 'marcher', input: this.walkToward(myAbri.x, myAbri.z), dist: Math.hypot(myAbri.x - f.x, myAbri.z - f.z), intent: 'Je rentre dormir dans mon abri.' });
       const mira = f.life.entities.find((e) => e.name?.startsWith('Mira'));
       if (here !== 'feu' && mira?.fire?.visible && f.met.has(mira.name) && f.dist(mira) < 45)
         add({ key: 'rejoindre:feu', prior: 'rejoindre', valueKey: 'dormir:feu', name: 's_approcher', input: { cible: mira.id }, dist: f.dist(mira), intent: 'Je rejoins le feu de Mira pour la nuit.' });
@@ -2168,6 +2478,8 @@ class Mind {
     }
     if (this.decisions % 4 === 0) add({ key: 'observer', prior: 'observer', name: 'observer', input: {}, dist: 0, intent: 'Je prends le temps de regarder autour de moi.' });
 
+    this.objectOptions(add, night);
+
     // Choix : chaque option est jugée selon les besoins, l'expérience, la nouveauté et un peu de hasard
     for (const o of opts) o.score = this.score(o);
     opts.sort((a, b) => b.score - a.score);
@@ -2182,6 +2494,104 @@ class Mind {
     this.status = `Action : ${o.name}`;
     this.cooldown = 1.2;
     this.onUpdate();
+  }
+
+  // ---------- Objets, idées et créations ----------
+  objectOptions(add, night) {
+    const f = this.first, inv = f.inventory, items = f.life.items;
+    if (!items) return;
+    const count = (t) => inv.filter((x) => x === t).length;
+    const has = (t) => inv.includes(t);
+    // Ramasser ce qu'il voit
+    if (inv.length < 10) {
+      const seenTypes = new Set();
+      for (const it of items.around(f.x, f.z, night ? 6 : 14).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))) {
+        if (seenTypes.has(it.type) || count(it.type) >= 3) continue;
+        seenTypes.add(it.type);
+        const novel = !this.K[`ramasser:${it.type}`];
+        add({ key: `ramasser:${it.type}`, prior: 'ramasser', name: 'ramasser', input: { objet: it.id }, dist: Math.hypot(it.x - f.x, it.z - f.z), bonus: this.usefulness(it.type),
+          intent: `Tiens, ${nomDe(it.type)}. Ça pourrait servir.`, curious: novel ? `Qu'est-ce que c'est, là ? On dirait ${nomDe(it.type)}...` : undefined });
+      }
+    }
+    // Couper des branches avec l'outil
+    if (has('outil') && count('branche') < 3 && (this.knows('feu') || this.ideas['branche+corde'])) {
+      const t = f.findNearby('feuilles', 14);
+      if (t) add({ key: 'couper', prior: 'couper', name: 'couper', input: { x: t.x, z: t.z }, dist: t.dist, bonus: 0.12, intent: "Avec mon outil, je vais couper quelques branches." });
+    }
+    // Le bol
+    if (has('bol plein') && this.needs.soif > 0.35) add({ key: 'boire_bol', prior: 'boire_bol', name: 'boire_bol', input: {}, dist: 0, intent: "Je bois l'eau de mon bol." });
+    if (has('bol') && this.needs.soif < 0.5) {
+      const w = f.findNearby('eau', 10);
+      if (w) add({ key: 'remplir', prior: 'remplir', name: 'remplir', input: { x: w.x, z: w.z }, dist: w.dist, bonus: 0.1, intent: "Je remplis mon bol, pour plus tard." });
+    }
+    // Offrir un cadeau
+    const gift = inv.find((t) => ITEMS[t]?.tags.includes('cadeau'));
+    if (gift) for (const e of f.life.entities) if (e.kind === 'PNJ' && e.state !== 'dort' && f.dist(e) < 20 && f.met.has(e.name))
+      add({ key: `offrir:${e.name}`, prior: 'offrir', name: 'offrir', input: { cible: e.id, objet: gift }, dist: f.dist(e), being: e, bonus: 0.15, intent: `Je vais offrir ${nomDe(gift)} à ${e.name.split(' ')[0]}.` });
+    // Assembler deux objets : c'est là que naissent les créations
+    const types = [...new Set(inv)].filter((t) => t !== 'bol plein');
+    for (let i = 0; i < types.length; i++) for (let j = i; j < types.length; j++) {
+      const a = types[i], b = types[j];
+      if (a === b && count(a) < 2) continue;
+      const k = recipeKey(a, b);
+      const o = this.comboOption(a, b, k, night);
+      if (o) add(o);
+    }
+  }
+
+  knows(make) { return this.inventions.some((x) => x.make === make); }
+
+  // Un objet est utile s'il manque pour une idée ou une création connue
+  usefulness(type) {
+    let u = 0;
+    for (const [k, idea] of Object.entries(this.ideas)) if (!idea.failed && k.split('+').includes(type)) u = Math.max(u, 0.12);
+    for (const inv of this.inventions) if (inv.how?.split('+').includes(type) || (inv.make === 'feu' && type === 'branche') || (inv.make === 'abri' && type === 'branche')) u = Math.max(u, 0.15);
+    for (const n of Object.keys(NEED_TAGS)) if (ITEMS[type].tags.some((t) => NEED_TAGS[n].includes(t))) u += 0.05 * this.urgency(n);
+    return u + 0.04 * (this.inspiration && ITEMS[type].tags.reduce((s, t) => s + (this.inspiration[t] || 0), 0));
+  }
+
+  comboOption(a, b, k, night) {
+    const f = this.first, kn = this.K[`assembler:${k}`], idea = this.ideas[k];
+    const tags = [...new Set([...ITEMS[a].tags, ...ITEMS[b].tags])];
+    const base = { key: `assembler:${k}`, prior: 'assembler', name: 'assembler', input: { a, b }, dist: 0 };
+    const recipe = RECIPES[k];
+    // Création déjà maîtrisée : on la refait si elle sert maintenant
+    if (recipe && this.knows(recipe.make)) {
+      const m = recipe.make, has = (t) => f.inventory.includes(t);
+      let use = 0;
+      if (m === 'feu') use = night ? 0.5 * (this.urgency('peur') + this.urgency('fatigue')) + 0.2 : 0;
+      if (m === 'feu' && f.life.items.nearest('feu', f.x, f.z, 8)) use = 0;
+      if (m === 'abri') use = f.life.items.structures.some((st) => st.type === 'abri' && Math.hypot(st.x - f.x, st.z - f.z) < 40) ? 0 : 0.25 + this.urgency('fatigue');
+      if (m === 'outil' || m === 'bol' || m === 'couverture') use = has(m) || (m === 'bol' && has('bol plein')) ? 0 : 0.2 + (m === 'bol' ? this.urgency('soif') : 0);
+      if (m === 'corde') use = !has('corde') && !f.life.items.structures.some((st) => st.type === 'abri') ? 0.15 : 0;
+      if (m === 'collier' || m === 'amulette') use = f.inventory.some((t) => ITEMS[t]?.tags.includes('cadeau')) ? 0 : 0.6 * this.urgency('solitude') + 0.05;
+      if (use <= 0) return null;
+      return { ...base, bonus: use, intent: m === 'feu' ? 'Je sais faire du feu : silex contre pierre, sur des branches.' : `Je sais fabriquer ${creationName(m)}. Allons-y.` };
+    }
+    if (kn && kn.v < -0.05 && !(idea && !idea.failed && idea.from !== 'moi')) return null; // déjà essayé, sans succès
+    // Idée entendue ou observée
+    if (idea && !idea.failed) {
+      // Un conseil compte d'autant plus qu'on fait confiance à celui qui le donne
+      const relevant = NEEDS.reduce((s, n) => s + this.urgency(n) * tags.filter((t) => NEED_TAGS[n].includes(t)).length * 0.5, 0);
+      const trust = idea.from === 'moi' ? 1 : 1 + Math.max(0, this.rel[Object.keys(this.rel).find((k) => k.startsWith(idea.from)) || '']?.aff || 0);
+      const goal = { feu: 0.6 * (this.urgency('peur') + this.urgency('fatigue')) }[RECIPES[k]?.make] || 0;
+      return { ...base, bonus: (0.45 + relevant + goal) * trust, intent: idea.from === 'moi' ? `Les étincelles de tout à l'heure... avec des branches, peut-être ?` : `${idea.from} m'a dit : « ${idea.text} » Essayons !` };
+    }
+    // Hypothèse personnelle : les propriétés des objets répondent-elles à un besoin ?
+    let promise = 0, reason = null;
+    for (const n of NEEDS) {
+      const match = tags.filter((t) => NEED_TAGS[n].includes(t));
+      const v = this.urgency(n) * match.length * 0.35;
+      if (v > promise) { promise = v; reason = { n, t: match[0] }; }
+    }
+    for (const t of tags) promise += 0.1 * (this.inspiration[t] || 0);
+    const tinker = this.traits.curiosite * this.needs.ennui * 0.12;
+    if (promise + tinker < 0.04) return null;
+    const ta = ITEMS[a].tags[0], tb = ITEMS[b].tags[0];
+    const intent = reason && promise > tinker
+      ? `J'ai une idée : ${nomDe(a)}, c'est ${ta}, ${nomDe(b)}, c'est ${tb}... Ça pourrait m'aider ${{ peur: 'contre la peur', fatigue: 'à mieux dormir', soif: "à garder de l'eau", solitude: 'à faire plaisir à quelqu\'un', faim: 'à manger', ennui: '' }[reason.n]}.`
+      : `Je bricole un peu : ${nomDe(a)} avec ${nomDe(b)}, pour voir.`;
+    return { ...base, bonus: promise + tinker, intent };
   }
 
   score(o) {
@@ -2209,7 +2619,8 @@ class Mind {
 
   qualityOf(shelter) {
     const aldo = this.rel['Aldo le berger']?.aff || 0;
-    return { feu: 1, compagnie: 0.9, troupeau: 0.85, cabane: aldo >= 0.25 ? 1 : 0.7, dehors: 0.55 - 0.15 * (this.traits.prudence - 1) }[shelter];
+    const blanket = this.first.inventory.includes('couverture') && ['dehors', 'abri', 'troupeau'].includes(shelter) ? 0.2 : 0;
+    return Math.min(1, { feu: 1, abri: 0.95, compagnie: 0.9, troupeau: 0.85, cabane: aldo >= 0.25 ? 1 : 0.7, dehors: 0.55 - 0.15 * (this.traits.prudence - 1) }[shelter] + blanket);
   }
 
   // ---------- Apprendre ----------
@@ -2232,6 +2643,30 @@ class Mind {
       n.solitude = clamp01(n.solitude - 0.2);
       effect.plaisir = (effect.plaisir || 0) + 0.1 * (1 + (this.rel[id]?.aff || 0));
     }
+    if (effect.idee) {
+      const { key, from, text } = effect.idee;
+      if (!this.ideas[key] || this.ideas[key].failed) {
+        this.ideas[key] = { from, text };
+        this.remember(`${from} m'a appris quelque chose : ${text}`, 0.4);
+        this.note(`Idée de ${from} : ${text}`);
+      }
+    }
+    if (effect.combo) {
+      const k = effect.combo;
+      if (effect.ok) {
+        if (!this.knows(effect.creation)) {
+          this.inventions.push({ make: effect.creation, how: k, day: f.life.sky.day });
+          this.remember(`J'ai inventé ${creationName(effect.creation)} !`, 0.8);
+          this.note(`J'ai inventé ${creationName(effect.creation)} (${k.replace('+', ' + ')}).`);
+          effect.plaisir += 0.3;
+        }
+        if (this.ideas[k]) this.ideas[k].done = true;
+      } else if (effect.partial) {
+        if (k === 'pierre+silex') { this.inspiration['combustible'] = (this.inspiration['combustible'] || 0) + 1; this.inspiration['étincelle'] = (this.inspiration['étincelle'] || 0) + 1; }
+        this.ideas[k] = { from: 'moi', text: 'presque : il manquait quelque chose' };
+      } else if (this.ideas[k]) this.ideas[k].failed = true;
+    }
+    if (effect.creation === 'abri' && effect.ok) this.makePlace('abri');
     if (!cur || !cur.key) return;
     // Récompense : ce que l'action a soulagé, pondéré par le besoin qu'il en avait
     let r = 0;
@@ -2355,6 +2790,9 @@ class Mind {
     const f = this.first;
     if (!f.met.has(e.name)) return pick(['Bonjour ! Qui es-tu ?', "Salut... Je viens d'arriver ici. Tu habites ce monde ?", "Bonjour, je m'appelle First. Et toi ?"]);
     const n = this.needs;
+    if (this.inspiredFire && !this.knows('feu') && e.name.startsWith('Mira') && Math.random() < 0.7) return 'Comment fais-tu ton feu ?';
+    const mystery = [...new Set(f.inventory)].filter((t) => !ITEMS[t].creation && !Object.keys(this.ideas).some((k) => k.split('+').includes(t)));
+    if (mystery.length && Math.random() < 0.6) return `Que peut-on faire avec ${nomDe(pick(mystery))} ?`.replace('avec un ', 'avec un ').replace("avec de l'", "avec de l'");
     if (n.faim > 0.5) return 'Sais-tu ce qui se mange, par ici ?';
     if (n.peur > 0.4) return "La nuit me fait peur. Où dors-tu, toi ?";
     if (this.facts.length && Math.random() < 0.3) return `J'ai appris une chose : ${this.facts[this.facts.length - 1].toLowerCase()}`;
@@ -2368,7 +2806,7 @@ class Mind {
     const lvl = this.needs[top[0]];
     if (this.malaise > 0.3) parts.push("J'ai encore mal au ventre.");
     else if (lvl > 0.4 && (top[0] !== this.lastFeel || Math.random() < 0.35)) parts.push(pick(FEEL[top[0]][lvl > 0.8 ? 2 : lvl > 0.6 ? 1 : 0]));
-    else if (Math.random() < 0.3) parts.push(this.humeur > 0.25 ? pick(['Je me sens bien.', 'Quelle belle journée.', 'Ce monde me plaît.']) : this.humeur < -0.2 ? pick(['Je ne me sens pas très bien.', 'Rien ne va comme je veux.']) : pick(['Hmm.', 'Bon.']));
+    else if (Math.random() < 0.3) parts.push(this.humeur > 0.25 ? pick(['Je me sens bien.', this.first.life.sky.isNight() ? 'Quelle belle nuit étoilée.' : 'Quelle belle journée.', 'Ce monde me plaît.']) : this.humeur < -0.2 ? pick(['Je ne me sens pas très bien.', 'Rien ne va comme je veux.']) : pick(['Hmm.', 'Bon.']));
     this.lastFeel = top[0];
     // Un souvenir qui l'a fait renoncer à quelque chose
     const avoided = opts.find((x) => x !== o && (this.K[x.key]?.v || 0) < -0.1 && AVERSION[x.key]);
@@ -2417,15 +2855,24 @@ class Mind {
       lines.push('', 'Liens :', ...rels.map(([id, r]) => `• ${id === 'mouton' ? 'les moutons' : id === 'lapin' ? 'les lapins' : id} : ${label(r.aff)} (${r.aff.toFixed(2)})`));
     }
     if (this.places.length) lines.push('', 'Ses lieux :', ...this.places.map((p) => '• ' + p.name));
+    const inv = this.first.inventory;
+    if (inv.length) {
+      const c = {}; for (const t of inv) c[t] = (c[t] || 0) + 1;
+      lines.push('', `Il porte (${inv.length}/10) :`, '• ' + Object.entries(c).map(([t, n]) => (n > 1 ? `${n} × ${t}` : t)).join(', '));
+    }
+    if (this.inventions.length) lines.push('', 'Ses inventions :', ...this.inventions.map((x) => `• ${creationName(x.make)} (${x.how.replace('+', ' + ')}), jour ${x.day - this.first.bornDay + 1}`));
+    const open = Object.entries(this.ideas).filter(([, i]) => !i.done && !i.failed);
+    if (open.length) lines.push('', 'Ses idées à essayer :', ...open.map(([k, i]) => `• ${k.replace('+', ' + ')} (${i.from === 'moi' ? 'intuition' : 'conseil de ' + i.from})`));
     return lines.join('\n');
   }
 
   serialize() {
-    return { traits: this.traits, needs: this.needs, malaise: this.malaise, humeur: this.humeur, K: this.K, rel: this.rel, places: this.places, facts: this.facts, factKeys: this.factKeys, memories: this.memories, visited: [...(this.visited || [])] };
+    return { traits: this.traits, needs: this.needs, malaise: this.malaise, humeur: this.humeur, K: this.K, rel: this.rel, places: this.places, facts: this.facts, factKeys: this.factKeys, memories: this.memories, visited: [...(this.visited || [])], ideas: this.ideas, inventions: this.inventions, inspiration: this.inspiration, inspiredFire: !!this.inspiredFire };
   }
   restore(d) {
     Object.assign(this, { traits: d.traits || this.traits, needs: { ...this.needs, ...d.needs }, malaise: d.malaise || 0, humeur: d.humeur || 0, K: d.K || {}, rel: d.rel || {}, places: d.places || [], facts: d.facts || [], factKeys: d.factKeys || {}, memories: d.memories || [] });
     this.visited = new Set(d.visited || []);
+    this.ideas = d.ideas || {}; this.inventions = d.inventions || []; this.inspiration = d.inspiration || {}; this.inspiredFire = !!d.inspiredFire;
     for (const p of this.places) this.first.known.set(p.name, p);
     this.born = false;
   }
@@ -2453,11 +2900,16 @@ scene.add(world.buildMesh());
 scene.add(world.buildWater());
 const sky = new DayNight(scene, world.size);
 const life = new Life(world, sky, scene, seed);
+life.items = new Items(world, life, scene, seed); // matériaux à trouver
 const hut = world.hut;
 const spawn = life.randomSpot(life.rand, (x, z) => Math.hypot(x - hut.door.x, z - hut.door.z) > 25 && Math.hypot(x - world.size / 2, z - world.size / 2) < 45);
 const first = life.add(new First(life, spawn.x, spawn.z));
 const restored = first.load(); // reprend la mémoire de First d'une visite précédente
+for (const [x, z] of first.savedAbris || []) life.items.build('abri', x, z);
 setInterval(() => { if (brain.decisions > 0) first.save(); }, 10000);
+addEventListener('pagehide', () => first.save());
+// Nombre de jours vécus par First depuis sa naissance
+const firstDay = () => sky.day - first.bornDay + 1;
 
 // Caméra orbitale
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -2504,19 +2956,39 @@ renderer.domElement.addEventListener('pointerup', (e) => {
 });
 function select(e) {
   selected = e; following = !!e;
-  infoEl.style.display = e && !(e === first && $('first-panel').style.display === 'block') ? 'block' : 'none';
-  if (e) {
-    // Rapproche la caméra de la créature choisie
-    const p = e.model.position, off = camera.position.clone().sub(controls.target);
-    if (off.length() > 30) off.setLength(22);
-    controls.target.set(p.x, p.y + 0.8, p.z);
-    camera.position.copy(controls.target).add(off);
-  }
+  infoEl.classList.toggle('open', !!e && !(e === first && panelOpen()));
+  if (e) flyTo(e);
   $('follow').classList.toggle('on', following);
 }
+
+// Vol de caméra en douceur vers une créature, en gardant l'angle de vue actuel
+let fly = null;
+const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2);
+function flyTo(e) {
+  const off = camera.position.clone().sub(controls.target);
+  const offTo = off.clone().setLength(THREE.MathUtils.clamp(off.length(), 12, 24));
+  if (offTo.y < 6) offTo.y = 6;
+  fly = { e, t: 0, d: 0.9, fromT: controls.target.clone(), fromOff: off, toOff: offTo };
+}
+function updateFly(dt) {
+  if (!fly) return false;
+  fly.t += dt;
+  const k = ease(Math.min(1, fly.t / fly.d)), p = fly.e.model.position;
+  const to = new THREE.Vector3(p.x, p.y + 0.8, p.z);
+  controls.target.copy(fly.fromT).lerp(to, k);
+  camera.position.copy(controls.target).add(fly.fromOff.clone().lerp(fly.toOff, k));
+  if (fly.t >= fly.d) fly = null;
+  return true;
+}
+function recenter() { select(first); }
+$('recenter').onclick = recenter;
 $('follow').onclick = () => { following = !following; $('follow').classList.toggle('on', following); };
 $('close').onclick = () => select(null);
-addEventListener('keydown', (e) => { if (e.key === 'Escape') select(null); });
+addEventListener('keydown', (e) => {
+  if (e.target.matches('input, select, textarea')) return;
+  if (e.key === 'Escape') select(null);
+  if (e.key === 'f' || e.key === 'F') recenter();
+});
 
 function updateInfo() {
   if (!selected) return;
@@ -2551,7 +3023,15 @@ modelSel.value = localStorage.getItem('vw-model') || 'claude-opus-5-5';
 const savedKey = localStorage.getItem('vw-claude-key');
 if (savedKey) { $('f-key').value = savedKey; $('f-remember').checked = true; }
 if (proxy) $('f-keyrow').style.display = 'none';
-$('first-btn').onclick = () => { const p = $('first-panel'); p.style.display = p.style.display === 'block' ? 'none' : 'block'; if (selected === first) infoEl.style.display = p.style.display === 'block' ? 'none' : 'block'; renderFirst(true); };
+function panelOpen() { return $('first-panel').classList.contains('open'); }
+function togglePanel(open = !panelOpen()) {
+  $('first-panel').classList.toggle('open', open);
+  $('first-btn').classList.toggle('on', open);
+  if (selected === first) infoEl.classList.toggle('open', !open);
+  renderFirst(true);
+}
+$('first-btn').onclick = () => togglePanel();
+$('f-close').onclick = () => togglePanel(false);
 $('f-wake').onclick = () => {
   if (brain === brains.emergent) return brain.start();
   const key = $('f-key').value.trim();
@@ -2567,10 +3047,11 @@ applyBrainChoice();
 // Le cerveau à règles se réveille tout seul : First vit dès l'ouverture de la page
 if (brain === brains.emergent) brain.start();
 if (restored) brain.status = 'First se souvient de sa visite précédente. ' + brain.status;
-$('f-follow').onclick = () => select(first);
+$('f-follow').onclick = recenter;
 $('f-budget').onchange = () => { brains.claude.budget = Number($('f-budget').value) || brains.claude.budget; };
 function renderFirst(force) {
-  if (!force && $('first-panel').style.display !== 'block') return;
+  if (!force && !panelOpen()) return;
+  $('f-day').textContent = `jour ${firstDay()}`;
   $('f-status').textContent = brain.status;
   $('f-state').textContent = first.state;
   $('f-stats').textContent = `${brain.decisions} décisions · ${brain === brains.claude ? brain.cost.toFixed(3) + ' $ dépensés · ' : ''}${first.exploration().toFixed(1)} % du monde vu · ${first.known.size} lieux connus`;
@@ -2592,7 +3073,8 @@ renderer.setAnimationLoop(() => {
   const simDt = sky.paused ? 0 : dt * sky.speed;
   const steps = Math.min(40, Math.ceil(simDt / 0.05));
   for (let i = 0; i < steps; i++) { life.update(simDt / steps); brain.tick(simDt / steps); }
-  if (selected && following) {
+  if (updateFly(dt)) { /* la caméra vole vers sa cible */ }
+  else if (selected && following) {
     followTarget.set(selected.model.position.x, selected.model.position.y + 0.8, selected.model.position.z);
     const delta = followTarget.sub(controls.target).multiplyScalar(Math.min(1, dt * 4));
     controls.target.add(delta);
@@ -2607,6 +3089,7 @@ renderer.setAnimationLoop(() => {
     $('counts').textContent = `${c['Lapin'] || 0} lapins · ${c['Mouton'] || 0} moutons · ${c['PNJ'] || 0} PNJ`;
   }
   clockEl.textContent = sky.clock();
+  $('daycount').textContent = `Jour ${firstDay()} de First`;
   phaseEl.textContent = sky.isNight() ? 'Nuit' : 'Jour';
   if (document.activeElement !== timeSlider) timeSlider.value = Math.round(sky.time * 1000);
   renderer.render(scene, camera);
