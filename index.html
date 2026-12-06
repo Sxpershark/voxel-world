@@ -187,6 +187,123 @@ class World {
     this.blocks = new Uint8Array(size * size * height);
     this.heightMap = new Int16Array(size * size);
     this.generate();
+    this.buildNav();
+  }
+
+  // Carte de navigation précalculée : le terrain ne change plus après la génération,
+  // on calcule une seule fois où l'on peut se tenir et quelles zones communiquent entre elles.
+  buildNav() {
+    const n = this.size, N = n * n;
+    this.stand = null;
+    const stand = new Int16Array(N);
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) { const h = this.computeStand(x, z); stand[z * n + x] = h === null ? -1 : h; }
+    this.stand = stand;
+    // Zones connexes (mêmes règles que la recherche de chemin : 4 voisins, marche d'un bloc au plus)
+    const region = new Int32Array(N), sizes = [0], queue = new Int32Array(N);
+    for (let i = 0; i < N; i++) {
+      if (stand[i] < 0 || region[i]) continue;
+      const id = sizes.length;
+      let head = 0, tail = 0, count = 0;
+      queue[tail++] = i; region[i] = id;
+      while (head < tail) {
+        const cur = queue[head++], cx = cur % n, ch = stand[cur];
+        count++;
+        for (let k = 0; k < 4; k++) {
+          const ni = k === 0 ? (cx < n - 1 ? cur + 1 : -1) : k === 1 ? (cx > 0 ? cur - 1 : -1) : k === 2 ? cur + n : cur - n;
+          if (ni < 0 || ni >= N || region[ni] || stand[ni] < 0 || Math.abs(stand[ni] - ch) > 1) continue;
+          region[ni] = id; queue[tail++] = ni;
+        }
+      }
+      sizes.push(count);
+    }
+    this.region = region; this.regionSize = sizes;
+    // La grande terre : la plus vaste zone d'un seul tenant
+    this.mainRegion = sizes.reduce((best, sz, id) => (sz > sizes[best] ? id : best), 0);
+    this._prev = new Int32Array(N); this._mark = new Uint32Array(N); this._queue = queue; this._gen = 0;
+  }
+
+  // Peut-on passer d'un point à un point voisin ? Refuse les marches de plus d'un bloc
+  // et le passage en diagonale entre deux obstacles (qui menait dans des recoins sans issue).
+  canStep(x0, z0, x1, z1) {
+    const h1 = this.standHeight(x1, z1);
+    if (h1 === null) return false;
+    const h0 = this.standHeight(x0, z0);
+    if (h0 === null) return true;
+    if (Math.abs(h1 - h0) > 1) return false;
+    const cx = Math.floor(x0), cz = Math.floor(z0), tx = Math.floor(x1), tz = Math.floor(z1);
+    if (cx === tx || cz === tz) return true;
+    const ok = (h) => h !== null && Math.abs(h - h0) <= 1 && Math.abs(h - h1) <= 1;
+    return ok(this.standHeight(tx, cz)) || ok(this.standHeight(cx, tz));
+  }
+
+  // Cases utiles repérées une fois pour toutes : bords de l'eau, fleurs, pieds d'arbres
+  spots(kind) {
+    this._spots ||= {};
+    if (this._spots[kind]) return this._spots[kind];
+    const n = this.size, out = [];
+    for (let z = 2; z < n - 2; z++) for (let x = 2; x < n - 2; x++) {
+      if (kind === 'eau') {
+        if (this.standHeight(x, z) !== null && (this.isWater(x + 1, z) || this.isWater(x - 1, z) || this.isWater(x, z + 1) || this.isWater(x, z - 1))) out.push({ x: x + 0.5, z: z + 0.5, cell: { x, z } });
+      } else if (kind === 'fleur rouge' || kind === 'fleur jaune') {
+        const h = this.surfaceHeight(x, z);
+        if (this.get(x, h + 1, z) === (kind === 'fleur rouge' ? FLOWER_RED : FLOWER_YELLOW) && this.standHeight(x, z) !== null) out.push({ x: x + 0.5, z: z + 0.5, cell: { x, z } });
+      } else if (kind === 'feuilles') {
+        const h = this.surfaceHeight(x, z);
+        if (this.get(x, h + 1, z) !== WOOD) continue;
+        for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (this.standHeight(x + ox, z + oz) !== null) out.push({ x: x + ox + 0.5, z: z + oz + 0.5, cell: { x, z } });
+      }
+    }
+    return (this._spots[kind] = out);
+  }
+
+  // Distance à pied (en pas) depuis un point vers toutes les cases : une seule exploration pour toutes les questions
+  distanceField(sx, sz, out) {
+    const n = this.size, N = n * n, stand = this.stand;
+    const dist = out || new Int32Array(N);
+    dist.fill(-1);
+    sx = Math.floor(sx); sz = Math.floor(sz);
+    if (this.standHeight(sx, sz) === null) return dist;
+    const q = this._dq ||= new Int32Array(N);
+    let head = 0, tail = 0;
+    const start = sz * n + sx;
+    q[tail++] = start; dist[start] = 0;
+    while (head < tail) {
+      const cur = q[head++], cx = cur % n, ch = stand[cur], cd = dist[cur] + 1;
+      for (let k = 0; k < 4; k++) {
+        if ((k === 0 && cx >= n - 1) || (k === 1 && cx <= 0)) continue;
+        const ni = k === 0 ? cur + 1 : k === 1 ? cur - 1 : k === 2 ? cur + n : cur - n;
+        if (ni < 0 || ni >= N || dist[ni] !== -1) continue;
+        const nh = stand[ni];
+        if (nh < 0 || Math.abs(nh - ch) > 1) continue;
+        dist[ni] = cd; q[tail++] = ni;
+      }
+    }
+    return dist;
+  }
+
+  // Numéro de la zone où se trouve une case (0 si on ne peut pas s'y tenir)
+  regionOf(x, z) {
+    x = Math.floor(x); z = Math.floor(z);
+    if (x < 0 || z < 0 || x >= this.size || z >= this.size) return 0;
+    return this.region[z * this.size + x];
+  }
+  // Peut-on aller à pied d'un point à l'autre ?
+  connected(ax, az, bx, bz) { const r = this.regionOf(ax, az); return r > 0 && r === this.regionOf(bx, bz); }
+  // Case praticable la plus proche de (x, z), dans une zone donnée (ou dans une grande zone si region = 'grande')
+  nearestStandable(x, z, maxR = 12, region = 0, minSize = 0) {
+    const cx = Math.floor(x), cz = Math.floor(z);
+    for (let r = 0; r <= maxR; r++) {
+      let best = null, bd = Infinity;
+      for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+        if (Math.max(Math.abs(dx), Math.abs(dz)) !== r) continue;
+        const reg = this.regionOf(cx + dx, cz + dz);
+        if (!reg || (region && reg !== region) || this.regionSize[reg] < minSize) continue;
+        const d = dx * dx + dz * dz;
+        if (d < bd) { bd = d; best = { x: cx + dx + 0.5, z: cz + dz + 0.5 }; }
+      }
+      if (best) return best;
+    }
+    return null;
   }
 
   idx(x, y, z) { return (y * this.size + z) * this.size + x; }
@@ -359,6 +476,11 @@ class World {
   standHeight(x, z) {
     x = Math.floor(x); z = Math.floor(z);
     if (x < 1 || z < 1 || x >= this.size - 1 || z >= this.size - 1) return null;
+    if (this.stand) { const v = this.stand[z * this.size + x]; return v < 0 ? null : v; }
+    return this.computeStand(x, z);
+  }
+  computeStand(x, z) {
+    if (x < 1 || z < 1 || x >= this.size - 1 || z >= this.size - 1) return null;
     const bh = this.bridges?.get(z * this.size + x);
     if (bh !== undefined) return bh;
     const h = this.surfaceHeight(x, z);
@@ -371,30 +493,34 @@ class World {
 
   isWater(x, z) { x = Math.floor(x); z = Math.floor(z); return this.inBounds(x, 0, z) && this.surfaceHeight(x, z) < this.waterLevel; }
 
-  // Recherche de chemin (BFS sur la grille, pas de 1 bloc max en hauteur)
+  // Recherche de chemin (BFS sur la grille, pas de 1 bloc max en hauteur).
+  // Refuse tout de suite si les deux points ne sont pas dans la même zone : plus de recherche inutile sur toute la carte.
   findPath(sx, sz, tx, tz, maxNodes = 30000) {
     sx = Math.floor(sx); sz = Math.floor(sz); tx = Math.floor(tx); tz = Math.floor(tz);
     const n = this.size;
     if (this.standHeight(tx, tz) === null || this.standHeight(sx, sz) === null) return null;
-    const prev = new Int32Array(n * n).fill(-1);
+    if (!this.connected(sx, sz, tx, tz)) return null;
     const start = sz * n + sx, goal = tz * n + tx;
-    const queue = new Int32Array(n * n);
+    if (start === goal) return [{ x: tx + 0.5, z: tz + 0.5 }];
+    const stand = this.stand, prev = this._prev, mark = this._mark, queue = this._queue;
+    const gen = ++this._gen;
     let head = 0, tail = 0;
-    queue[tail++] = start; prev[start] = start;
-    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    queue[tail++] = start; prev[start] = start; mark[start] = gen;
+    let found = false;
     while (head < tail && head < maxNodes) {
       const cur = queue[head++];
-      if (cur === goal) break;
-      const cx = cur % n, cz = (cur / n) | 0, ch = this.standHeight(cx, cz);
-      for (const [dx, dz] of dirs) {
-        const nx = cx + dx, nz = cz + dz, ni = nz * n + nx;
-        if (prev[ni] !== -1) continue;
-        const nh = this.standHeight(nx, nz);
-        if (nh === null || Math.abs(nh - ch) > 1) continue;
-        prev[ni] = cur; queue[tail++] = ni;
+      if (cur === goal) { found = true; break; }
+      const cx = cur % n, ch = stand[cur];
+      for (let k = 0; k < 4; k++) {
+        if ((k === 0 && cx >= n - 1) || (k === 1 && cx <= 0)) continue;
+        const ni = k === 0 ? cur + 1 : k === 1 ? cur - 1 : k === 2 ? cur + n : cur - n;
+        if (ni < 0 || ni >= n * n || mark[ni] === gen) continue;
+        const nh = stand[ni];
+        if (nh < 0 || Math.abs(nh - ch) > 1) continue;
+        mark[ni] = gen; prev[ni] = cur; queue[tail++] = ni;
       }
     }
-    if (prev[goal] === -1) return null;
+    if (!found && mark[goal] !== gen) return null;
     const path = [];
     for (let c = goal; c !== start; c = prev[c]) path.push({ x: (c % n) + 0.5, z: ((c / n) | 0) + 0.5 });
     return path.reverse();
@@ -512,7 +638,7 @@ function mat(color) {
 function part(group, [w, h, d, x, y, z, color], pivot) {
   const m = new THREE.Mesh(box, mat(color));
   m.scale.set(w, h, d);
-  m.castShadow = true;
+  m.castShadow = w * h * d > 0.012; // les petits détails (yeux, oreilles...) ne projettent pas d'ombre : plus léger
   if (pivot) {
     // Pivot en haut de la pièce (pour faire balancer jambes et bras)
     const p = new THREE.Group();
@@ -784,15 +910,27 @@ class DayNight {
     this.clouds = new THREE.Group();
     const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
     const box = new THREE.BoxGeometry(1, 1, 1);
+    // Chaque nuage est un seul objet (ses blocs sont fusionnés) : beaucoup moins d'appels de dessin
+    const bp = box.attributes.position.array, bn = box.attributes.normal.array, bi = box.index.array, vc = bp.length / 3;
     for (let i = 0; i < 18; i++) {
-      const g = new THREE.Group();
       const parts = 3 + Math.floor(rand() * 4);
+      const pos = new Float32Array(bp.length * parts), nor = new Float32Array(bn.length * parts), idx = [];
       for (let p = 0; p < parts; p++) {
-        const m = new THREE.Mesh(box, cloudMat);
-        m.scale.set(8 + rand() * 10, 2 + rand() * 2, 6 + rand() * 8);
-        m.position.set((rand() - 0.5) * 14, rand() * 2, (rand() - 0.5) * 10);
-        g.add(m);
+        const sx = 8 + rand() * 10, sy = 2 + rand() * 2, sz = 6 + rand() * 8;
+        const ox = (rand() - 0.5) * 14, oy = rand() * 2, oz = (rand() - 0.5) * 10;
+        for (let v = 0; v < vc; v++) {
+          const o = (p * vc + v) * 3;
+          pos[o] = bp[v * 3] * sx + ox; pos[o + 1] = bp[v * 3 + 1] * sy + oy; pos[o + 2] = bp[v * 3 + 2] * sz + oz;
+          nor[o] = bn[v * 3]; nor[o + 1] = bn[v * 3 + 1]; nor[o + 2] = bn[v * 3 + 2];
+        }
+        for (const j of bi) idx.push(j + p * vc);
       }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geo.setIndex(idx);
+      geo.computeBoundingSphere();
+      const g = new THREE.Mesh(geo, cloudMat);
       g.position.set((rand() - 0.5) * worldSize * 1.6, 55 + rand() * 15, (rand() - 0.5) * worldSize * 1.6);
       this.clouds.add(g);
     }
@@ -898,9 +1036,8 @@ class Entity {
     const len = Math.hypot(dx, dz);
     if (len < 1e-6) return false;
     const nx = this.x + (dx / len) * speed * dt, nz = this.z + (dz / len) * speed * dt;
-    const here = this.world.standHeight(this.x, this.z), there = this.world.standHeight(nx, nz);
     this.heading = Math.atan2(dx, dz);
-    if (there === null || (here !== null && Math.abs(there - here) > 1)) return false;
+    if (!this.world.canStep(this.x, this.z, nx, nz)) return false;
     this.x = nx; this.z = nz; this.moving = true;
     return true;
   }
@@ -913,12 +1050,13 @@ class Entity {
   }
 
   lineClear(ax, az, bx, bz) {
-    const d = Math.hypot(bx - ax, bz - az), steps = Math.ceil(d / 0.3);
-    let prev = this.world.standHeight(ax, az);
+    const w = this.world, d = Math.hypot(bx - ax, bz - az), steps = Math.ceil(d / 0.3);
+    if (w.standHeight(ax, az) === null) return false;
+    let px = ax, pz = az;
     for (let i = 1; i <= steps; i++) {
-      const h = this.world.standHeight(ax + (bx - ax) * i / steps, az + (bz - az) * i / steps);
-      if (h === null || prev === null || Math.abs(h - prev) > 1) return false;
-      prev = h;
+      const x = ax + (bx - ax) * i / steps, z = az + (bz - az) * i / steps;
+      if (!w.canStep(px, pz, x, z)) return false;
+      px = x; pz = z;
     }
     return true;
   }
@@ -1241,7 +1379,7 @@ class Life {
     for (let i = 0; i < 500; i++) {
       const x = 8 + rand() * (n - 16), z = 8 + rand() * (n - 16);
       const h = this.world.standHeight(x, z);
-      if (h !== null && h < 20 && filter(x, z)) return { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 };
+      if (h !== null && h < 20 && this.world.regionOf(x, z) === this.world.mainRegion && filter(x, z)) return { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 };
     }
     return { x: n / 2, z: n / 2 };
   }
@@ -1255,7 +1393,7 @@ class Life {
       let p = null;
       for (let k = 0; k < 30 && !p; k++) {
         const x = cx + (this.rand() - 0.5) * 8, z = cz + (this.rand() - 0.5) * 8;
-        if (this.world.standHeight(x, z) !== null) p = { x, z };
+        if (this.world.standHeight(x, z) !== null && this.world.regionOf(x, z) === this.world.mainRegion) p = { x, z };
       }
       p = p || this.randomSpot(this.rand);
       const s = new Sheep(this, p.x, p.z, id, wools[i % wools.length]);
@@ -1264,17 +1402,21 @@ class Life {
     }
   }
 
+  // Centre du troupeau, calculé une fois par pas de temps (et non une fois par mouton)
   herdCenter(id) {
+    const cache = (this._centers ||= []);
+    if (cache[id]) return cache[id];
     const m = this.herds[id].members;
     let x = 0, z = 0;
     for (const s of m) { x += s.x; z += s.z; }
-    return { x: x / m.length, z: z / m.length };
+    return (cache[id] = { x: x / m.length, z: z / m.length });
   }
 
   // Lieux marquants que les PNJ (et plus tard First) peuvent visiter
   findPOIs(rand) {
     const w = this.world, n = w.size, pois = [];
-    const shore = (x, z) => w.standHeight(x, z) !== null && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => w.isWater(x + a, z + b));
+    const main = (x, z) => w.regionOf(x, z) === w.mainRegion; // lieux tous accessibles à pied
+    const shore = (x, z) => main(x, z) && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => w.isWater(x + a, z + b));
     let lake = null, river = null, best = -1;
     const lx = n * 0.68, lz = n * 0.34;
     for (let z = 4; z < n - 4; z++) for (let x = 4; x < n - 4; x++) {
@@ -1288,34 +1430,35 @@ class Life {
     for (let i = 0; i < 400; i++) {
       const x = 10 + Math.floor(rand() * (n - 20)), z = 10 + Math.floor(rand() * (n - 20));
       const h = w.standHeight(x, z);
-      if (h !== null && h > best && h < 22) best = h, pois.hill = { name: 'la colline', x: x + 0.5, z: z + 0.5 };
+      if (h !== null && h > best && h < 22 && main(x, z)) best = h, pois.hill = { name: 'la colline', x: x + 0.5, z: z + 0.5 };
     }
     if (pois.hill) pois.push(pois.hill);
     if (w.hut) pois.push({ name: 'la cabane du berger', x: w.hut.door.x + 0.5, z: w.hut.door.z + 2.5 });
+    // Prairies : chacune porte un nom différent (avant, elles s'appelaient toutes pareil et se confondaient)
+    const meadowNames = ['un coin de prairie', 'la prairie aux lapins', 'le grand pré', 'la clairière'];
     for (let i = 0; i < 4; i++) {
       const x = 12 + rand() * (n - 24), z = 12 + rand() * (n - 24);
-      if (w.standHeight(x, z) !== null) pois.push({ name: 'un coin de prairie', x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 });
+      if (main(x, z)) pois.push({ name: meadowNames[i], x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 });
     }
     return pois;
   }
 
   nearestThreat(e, radius) {
     let best = null, bd = radius;
-    for (const o of this.entities) {
-      if (o.kind !== 'PNJ' && o.kind !== 'Joueur IA') continue;
+    for (const o of (this._threats ||= this.entities.filter((x) => x.kind === 'PNJ' || x.kind === 'Joueur IA'))) {
       const d = e.dist(o);
       if (d < bd) { bd = d; best = o; }
     }
     return best;
   }
 
-  add(e) { this.entities.push(e); return e; }
+  add(e) { this.entities.push(e); this._threats = null; return e; }
 
   // Fleurs mangées : elles repoussent au bout d'une journée
   markEaten(x, z) { (this.eaten ||= new Map()).set(`${x},${z}`, this.sky.hours()); }
   isEaten(x, z) { const t = this.eaten?.get(`${x},${z}`); return t !== undefined && this.sky.hours() - t < 24; }
 
-  update(dt) { for (const e of this.entities) e.update(dt); this.items?.update(); }
+  update(dt) { this._centers = null; for (const e of this.entities) e.update(dt); this.items?.update(); }
 
   counts() {
     const c = {};
@@ -1381,6 +1524,8 @@ function near(w, x, z, r, test) {
 }
 
 const itemBox = new THREE.BoxGeometry(1, 1, 1);
+const itemMats = new Map(); // un seul matériau par type d'objet (plus léger pour la carte graphique)
+const itemMat = (color) => { if (!itemMats.has(color)) itemMats.set(color, new THREE.MeshLambertMaterial({ color })); return itemMats.get(color); };
 
 class Items {
   constructor(world, life, scene, seed) {
@@ -1406,12 +1551,12 @@ class Items {
 
   makeItem(id, type, x, z, y, rand = Math.random) {
     const def = ITEMS[type];
-    const m = new THREE.Mesh(itemBox, new THREE.MeshLambertMaterial({ color: def.color }));
+    const m = new THREE.Mesh(itemBox, itemMat(def.color));
     m.scale.set(...def.size);
     const p = this.world.toScene(x + (rand() - 0.5) * 0.4, z + (rand() - 0.5) * 0.4);
     m.position.set(p.x, y + def.size[1] / 2, p.z);
     m.rotation.y = rand() * Math.PI;
-    m.castShadow = true;
+    m.matrixAutoUpdate = false; m.updateMatrix(); // objet immobile : pas de recalcul à chaque image
     this.group.add(m);
     return { id, type, x, z, y, mesh: m, taken: false, back: 0 };
   }
@@ -1428,15 +1573,21 @@ class Items {
 
   update() {
     const h = this.life.sky.hours();
-    for (const i of this.list) if (i.taken && h > i.back) { i.taken = false; i.mesh.visible = true; }
+    // Repousse des objets : inutile de vérifier à chaque petit pas de temps
+    if (!(Math.abs(h - (this.lastCheck ?? -1)) < 0.25)) {
+      this.lastCheck = h;
+      for (const i of this.list) if (i.taken && h > i.back) { i.taken = false; i.mesh.visible = true; }
+    }
+    let expired = false;
     for (const s of this.structures) if (s.type === 'feu') {
+      if (h > s.until) { expired = true; continue; }
       const k = 1 + Math.sin(performance.now() / 90 + s.x) * 0.12;
       s.mesh.userData.flame.scale.set(k, 1 / k, k);
       s.mesh.userData.light.intensity = 9 * k;
     }
     // Les feux s'éteignent au matin
-    this.structures = this.structures.filter((s) => {
-      if (s.type === 'feu' && (h > s.until)) { this.group.remove(s.mesh); return false; }
+    if (expired) this.structures = this.structures.filter((s) => {
+      if (s.type === 'feu' && h > s.until) { this.group.remove(s.mesh); return false; }
       return true;
     });
   }
@@ -1571,6 +1722,7 @@ class First extends Human {
     try {
       const d = JSON.parse(raw);
       if (this.world.standHeight(d.x, d.z) !== null) { this.x = d.x; this.z = d.z; }
+      this.unstick(true); // s'il était resté sur un îlot ou dans un recoin, il regagne la grande terre
       this.inventory = d.inventory || [];
       this.savedAbris = d.abris || [];
       this.notes = d.notes || []; this.history = d.history || []; this.met = new Set(d.met || []);
@@ -1688,31 +1840,40 @@ class First extends Human {
   }
 
   // ---------- Ressources autour de First ----------
-  // Cherche la plus proche case utile : 'eau' (bord de l'eau), 'fleur rouge', 'fleur jaune', 'feuilles' (arbre)
-  findNearby(kind, radius = 18) {
-    const w = this.world, cx = Math.floor(this.x), cz = Math.floor(this.z);
+  // Cherche la plus proche case utile : 'eau' (bord de l'eau), 'fleur rouge', 'fleur jaune', 'feuilles' (arbre).
+  // Seules les cases où First peut vraiment se rendre à pied comptent (avant, il visait parfois de l'eau sur l'autre rive, sans fin).
+  findNearby(kind, radius = 18, skip = null) {
+    const w = this.world, n = w.size, field = this.walkField();
     let best = null, bd = Infinity;
-    for (let dz = -radius; dz <= radius; dz++) for (let dx = -radius; dx <= radius; dx++) {
-      const d = Math.hypot(dx, dz);
-      if (d >= bd || d > radius) continue;
-      const x = cx + dx, z = cz + dz;
-      if (x < 2 || z < 2 || x >= w.size - 2 || z >= w.size - 2) continue;
-      let ok = false, sx = x, sz = z;
-      if (kind === 'eau') {
-        ok = w.standHeight(x, z) !== null && (w.isWater(x + 1, z) || w.isWater(x - 1, z) || w.isWater(x, z + 1) || w.isWater(x, z - 1));
-      } else if (kind === 'fleur rouge' || kind === 'fleur jaune') {
-        const h = w.surfaceHeight(x, z), b = w.get(x, h + 1, z);
-        ok = b === (kind === 'fleur rouge' ? FLOWER_RED : FLOWER_YELLOW) && !this.life.isEaten(x, z) && w.standHeight(x, z) !== null;
-      } else if (kind === 'feuilles') {
-        const h = w.surfaceHeight(x, z);
-        if (w.get(x, h + 1, z) === WOOD) {
-          for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (w.standHeight(x + ox, z + oz) !== null) { ok = true; sx = x + ox; sz = z + oz; break; }
-        }
-      }
-      if (ok) { bd = d; best = { x: sx + 0.5, z: sz + 0.5, cell: { x, z }, dist: d }; }
+    for (const s of w.spots(kind)) {
+      const e = Math.hypot(s.x - this.x, s.z - this.z);
+      if (e > radius) continue;
+      const steps = field[Math.floor(s.z) * n + Math.floor(s.x)];
+      // Inaccessible, ou détour beaucoup trop long (de l'autre côté d'un lac...) : on ignore
+      if (steps < 0 || steps > radius * 2.5 || steps >= bd) continue;
+      if ((kind === 'fleur rouge' || kind === 'fleur jaune') && this.life.isEaten(s.cell.x, s.cell.z)) continue;
+      if (skip && skip(s)) continue;
+      bd = steps; best = { x: s.x, z: s.z, cell: s.cell, dist: steps };
     }
     return best;
   }
+
+  // Distances à pied depuis First, recalculées seulement quand il change de case
+  walkField() {
+    const n = this.world.size, cell = Math.floor(this.z) * n + Math.floor(this.x);
+    if (this._field && this._fieldCell === cell) return this._field;
+    this._fieldCell = cell;
+    return (this._field = this.world.distanceField(this.x, this.z, this._field));
+  }
+
+  // Peut-il aller là à pied ? Renvoie le point atteignable le plus proche (ou null)
+  reachPoint(x, z, r = 6) {
+    const w = this.world, reg = w.regionOf(this.x, this.z);
+    if (!reg) return null;
+    if (w.regionOf(x, z) === reg) return { x, z };
+    return w.nearestStandable(x, z, r, reg);
+  }
+  canReach(x, z, r = 2) { return !!this.reachPoint(x, z, r); }
 
   onGrass() { const w = this.world, x = Math.floor(this.x), z = Math.floor(this.z); return w.get(x, w.surfaceHeight(x, z), z) === GRASS; }
 
@@ -1733,28 +1894,31 @@ class First extends Human {
         const i = DIRS.indexOf(input.direction);
         if (i < 0) return this.finish(`Direction inconnue : ${input.direction}.`), null;
         const dist = Math.max(1, Math.min(30, input.distance | 0));
-        let tx = this.x + DIR_VEC[i][0] * dist, tz = this.z + DIR_VEC[i][1] * dist;
-        // Cherche le point accessible le plus proche de la destination
+        // Cherche, en partant du plus loin, un point de la direction voulue où l'on peut vraiment aller
         let ok = false;
-        for (let k = 0; k < 8 && !ok; k++) {
-          ok = this.goTo(tx, tz);
-          if (!ok) { tx -= DIR_VEC[i][0] * (dist / 8); tz -= DIR_VEC[i][1] * (dist / 8); }
+        for (let k = dist; k >= 2 && !ok; k -= 2) {
+          const t = this.reachPoint(this.x + DIR_VEC[i][0] * k, this.z + DIR_VEC[i][1] * k, 2);
+          if (t && Math.hypot(t.x - this.x, t.z - this.z) >= 1.5) ok = this.goTo(t.x, t.z);
         }
         if (!ok) return this.finish(`Impossible d'aller ${versLe(input.direction)} : le passage est bloqué (eau, falaise ou obstacle).`), null;
+        a.limit = 20 + this.path.length * 0.7;
         this.setState('marche', versLe(input.direction));
         break;
       }
       case 'aller_vers_lieu': {
         const p = this.known.get(input.lieu);
         if (!p) return this.finish(`Tu ne connais aucun lieu nommé « ${input.lieu} ».`), null;
-        if (!this.goTo(p.x, p.z)) return this.finish(`Tu ne trouves pas de chemin vers ${p.name}.`), null;
+        const t = this.reachPoint(p.x, p.z, 8);
+        if (!t || !this.goTo(t.x, t.z)) return this.finish(`Tu ne trouves pas de chemin vers ${p.name}.`), null;
         a.place = p;
+        a.limit = 20 + this.path.length * 0.7;
         this.setState('marche', `vers ${p.name}`);
         break;
       }
       case 's_approcher': case 'parler': case 'caresser': {
         const e = this.findBeing(input.cible);
         if (!e || this.dist(e) > 40) return this.finish(`Tu ne vois pas d'être #${input.cible} près de toi.`), null;
+        if (!this.canReach(e.x, e.z)) return this.finish(`Impossible d'atteindre ${this.beingName(e)} : il n'y a pas de passage.`), null;
         a.target = e;
         this.setState(name === 'parler' ? 'va parler' : name === 'caresser' ? 'va caresser' : 's\'approche', this.beingName(e));
         break;
@@ -1769,6 +1933,7 @@ class First extends Human {
         if (name === 'manger' && !FOOD[a.food]) return this.finish(`Tu ne sais pas manger « ${a.food} ».`), null;
         a.cell = input.cell;
         if (input.x !== undefined && Math.hypot(input.x - this.x, input.z - this.z) > 0.8 && !this.goTo(input.x, input.z)) return this.finish('Tu ne trouves pas de chemin pour y aller.'), null;
+        a.limit = 20 + (this.path?.length || 0) * 0.7;
         this.setState(name === 'boire' ? 'va boire' : 'va manger', name === 'manger' ? a.food : '');
         break;
       }
@@ -1776,6 +1941,7 @@ class First extends Human {
         if (name === 'couper' && !this.inventory.includes('outil')) return this.finish("Il te faudrait quelque chose de tranchant pour couper une branche."), null;
         if (name === 'remplir' && !this.inventory.includes('bol')) return this.finish("Tu n'as rien pour porter de l'eau."), null;
         if (input.x !== undefined && Math.hypot(input.x - this.x, input.z - this.z) > 0.8 && !this.goTo(input.x, input.z)) return this.finish('Tu ne trouves pas de chemin pour y aller.'), null;
+        a.limit = 20 + (this.path?.length || 0) * 0.7;
         this.setState(name === 'couper' ? 'va couper une branche' : 'va remplir son bol');
         break;
       }
@@ -1784,7 +1950,8 @@ class First extends Human {
         if (!it || it.taken) return this.finish("Il n'y a plus rien à ramasser ici."), null;
         if (this.inventory.length >= 10) return this.finish('Tes mains sont pleines : tu portes déjà dix objets.'), null;
         a.item = it;
-        if (Math.hypot(it.x - this.x, it.z - this.z) > 0.8 && !this.goTo(it.x, it.z)) return this.finish('Tu ne trouves pas de chemin pour y aller.'), null;
+        if (Math.hypot(it.x - this.x, it.z - this.z) > 0.8 && (!this.canReach(it.x, it.z, 0) || !this.goTo(it.x, it.z))) return this.finish('Tu ne trouves pas de chemin pour y aller.'), null;
+        a.limit = 20 + (this.path?.length || 0) * 0.7;
         this.setState('va ramasser', nomDe(it.type));
         break;
       }
@@ -1827,14 +1994,16 @@ class First extends Human {
     const a = this.action;
     if (a) {
       a.t += dt;
+      // Garde-fou : aucune action (sauf le sommeil) ne doit durer indéfiniment
+      if (a.name !== 'dormir' && a.t > Math.max(120, (a.limit || 0) + 15)) { this.path = null; this.finish('Tu laisses tomber ce que tu faisais, ça ne menait à rien.'); return this.animate(dt); }
       switch (a.name) {
         case 'marcher':
         case 'aller_vers_lieu':
           if (this.followPath(2.4, dt)) this.finish(a.place ? `Tu es arrivé : ${a.place.name}.` : 'Tu as fini de marcher.');
-          else if (a.t > 45) { this.path = null; this.finish('Tu t\'arrêtes, le chemin était trop long.'); }
+          else if (a.t > (a.limit || 45)) { this.path = null; this.finish('Tu t\'arrêtes, le chemin était trop long.'); }
           break;
         case 'couper': case 'remplir': case 'ramasser': {
-          if (this.path) { if (this.followPath(2.4, dt) === false && a.t > 40) { this.path = null; this.finish("Tu n'arrives pas à y parvenir."); } break; }
+          if (this.path) { if (this.followPath(2.4, dt) === false && a.t > (a.limit || 40)) { this.path = null; this.finish("Tu n'arrives pas à y parvenir."); } break; }
           if (!a.workT) { a.workT = a.t; this.setState(a.name === 'couper' ? 'coupe une branche' : a.name === 'remplir' ? 'remplit son bol' : 'ramasse', a.item ? nomDe(a.item.type) : ''); }
           if (a.t - a.workT > (a.name === 'ramasser' ? 1 : 3)) {
             if (a.name === 'couper') { this.inventory.push('branche', 'branche'); this.finish("Avec ton outil, tu coupes deux belles branches dans l'arbre.", { plaisir: 0.15, objet: 'branche' }); }
@@ -1861,13 +2030,17 @@ class First extends Human {
           const e = a.target, d = this.dist(e);
           const reach = a.name === 's_approcher' ? 2.2 : 1.8;
           if (d <= reach) { this.path = null; if (a.name === 'offrir') this.give(a, e); else this.interact(a, e); break; }
-          if (a.t > 30) { this.path = null; this.finish(`Tu n'arrives pas à rejoindre ${this.beingName(e)}.`); break; }
-          if (!a.repath || a.t > a.repath) { a.repath = a.t + 1.5; if (!this.goTo(e.x, e.z)) { this.finish(`Impossible d'atteindre ${this.beingName(e)}.`); break; } }
+          if (a.t > (a.limit || 30)) { this.path = null; this.finish(`Tu n'arrives pas à rejoindre ${this.beingName(e)}.`); break; }
+          if (!a.repath || a.t > a.repath) {
+            a.repath = a.t + 1.5;
+            if (!this.goTo(e.x, e.z)) { this.finish(`Impossible d'atteindre ${this.beingName(e)}.`); break; }
+            if (!a.limit) a.limit = Math.min(60, 20 + this.path.length * 0.8);
+          }
           this.followPath(a.name === 's_approcher' ? 2.6 : 2.4, dt);
           break;
         }
         case 'boire': case 'manger': {
-          if (this.path) { if (this.followPath(2.4, dt) === false && a.t > 40) { this.path = null; this.finish('Tu n\'arrives pas à y parvenir.'); } break; }
+          if (this.path) { if (this.followPath(2.4, dt) === false && a.t > (a.limit || 40)) { this.path = null; this.finish('Tu n\'arrives pas à y parvenir.'); } break; }
           if (!a.eatT) {
             a.eatT = a.t;
             if (a.cell && a.food?.startsWith('fleur') && this.life.isEaten(a.cell.x, a.cell.z)) { this.finish('Quelqu\'un a déjà mangé cette fleur.'); break; }
@@ -1908,12 +2081,19 @@ class First extends Human {
     this.animate(dt);
   }
 
-  // Si First se retrouve sur une case impraticable (eau...), il rejoint la terre ferme la plus proche
-  unstick() {
-    if (this.world.standHeight(this.x, this.z) !== null) return;
-    for (let r = 1; r < 12; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
-      if (this.world.standHeight(this.x + dx, this.z + dz) !== null) { this.x = Math.floor(this.x + dx) + 0.5; this.z = Math.floor(this.z + dz) + 0.5; return; }
-    }
+  // Si First se retrouve sur une case impraticable (eau...), dans un recoin minuscule d'où aucun chemin ne sort,
+  // ou (force) sur un îlot coupé du reste du monde, il regagne la grande terre la plus proche.
+  unstick(force = false) {
+    const w = this.world, reg = w.regionOf(this.x, this.z), size = w.regionSize[reg] || 0;
+    const tooSmall = force ? size < w.regionSize[w.mainRegion] * 0.25 : size < 40;
+    if (reg && !tooSmall) return false;
+    const t = w.nearestStandable(this.x, this.z, 30, w.mainRegion) || w.nearestStandable(this.x, this.z, 160, w.mainRegion);
+    if (!t) return false;
+    const far = Math.hypot(t.x - this.x, t.z - this.z) > 3;
+    this.x = t.x; this.z = t.z; this.path = null;
+    this.y = (w.standHeight(t.x, t.z) ?? this.y) + 1;
+    this.setState(this.state, !reg ? 'regagne la terre ferme' : far ? 'traverse à la nage pour rejoindre la grande terre' : 'se faufile hors d\'un recoin sans issue');
+    return true;
   }
 
   think(text) {
@@ -2290,6 +2470,9 @@ class Mind {
     this.ideas = {};        // idées de combinaisons : entendues, observées ou imaginées
     this.inventions = [];   // ce qu'il a réussi à créer
     this.inspiration = {};  // propriétés qui l'intriguent depuis une observation
+    this.lacks = {};        // ce qu'il a appris qu'il manquait pour une combinaison (ex. des branches)
+    this.fails = {};        // échecs répétés : il évite un moment ce qui ne marche pas
+    this.track = [];        // ses positions heure par heure, pour s'apercevoir qu'il tourne en rond
     this.lastSeenCount = first.seenCount;
     this.lastDisc = (first.discoveries || []).length;
     this.current = null;
@@ -2321,22 +2504,60 @@ class Mind {
         this.remember('Un feu brille près de Mira. La lumière chasse la nuit... Comment fait-elle ?', 0.3);
       }
     }
-    // Interrompt une marche si un inconnu apparaît
+    // Interrompt une marche si un inconnu apparaît (une fois par heure et par inconnu, et seulement s'il peut le rejoindre :
+    // avant, un inconnu sur l'autre rive l'arrêtait à chaque pas, et First ne bougeait plus)
     if (this.running && f.action && ['marcher', 'aller_vers_lieu'].includes(f.action.name)) {
-      const stranger = f.life.entities.find((e) => e.kind === 'PNJ' && e.state !== 'dort' && !f.met.has(e.name) && f.dist(e) < 12);
-      if (stranger) { f.path = null; f.finish("Tu t'arrêtes : quelqu'un est en vue."); }
+      const stranger = f.life.entities.find((e) => e.kind === 'PNJ' && e.state !== 'dort' && !f.met.has(e.name) && f.dist(e) < 12
+        && !(h - (this.interrupted?.[e.name] ?? -99) < 1) && f.canReach(e.x, e.z));
+      if (stranger) { (this.interrupted ||= {})[stranger.name] = h; f.path = null; f.finish("Tu t'arrêtes : quelqu'un est en vue."); }
     }
+    if (this.running) this.watchStuck(h);
     if (!this.running || f.action || this.cooldown > 0) return;
     this.decide();
+  }
+
+  // S'aperçoit qu'il n'a pas bougé depuis des heures alors qu'il est éveillé, et se secoue
+  watchStuck(h) {
+    const f = this.first;
+    const last = this.track[this.track.length - 1];
+    if (last && h - last.h < 1 && h >= last.h) return;
+    if (last && h < last.h) this.track = []; // l'heure a été reculée à la main
+    this.track.push({ h, x: f.x, z: f.z, asleep: f.action?.name === 'dormir' });
+    if (this.track.length > 8) this.track.shift();
+    const recent = this.track.slice(-7);
+    if (recent.length < 7 || recent.some((q) => q.asleep)) return;
+    const moved = Math.max(...recent.map((q) => Math.hypot(q.x - f.x, q.z - f.z)));
+    if (moved >= 3) return;
+    // Coincé : il s'en rend compte, oublie ses échecs récents et part ailleurs
+    this.track = [];
+    this.restless = h + 5;
+    this.fails = {};
+    f.unstick(true);
+    if (f.action && f.action.name !== 'dormir') { f.path = null; f.finish('Tu t\'arrêtes net.'); }
+    this.needs.ennui = clamp01(this.needs.ennui + 0.3);
+    this.remember('Ça fait des heures que je tourne en rond au même endroit. Il faut que je bouge !', -0.2);
+    this.note('Je me suis senti coincé, je suis parti ailleurs.');
+    f.think('Je tourne en rond ici depuis des heures. Il faut que je bouge !');
+  }
+
+  // Évite pour un temps ce qui vient d'échouer plusieurs fois de suite
+  banned(o) { const b = this.fails[o.ban]; return !!b && b.until > this.first.life.sky.hours(); }
+  recordFail(ban, failed) {
+    if (!ban) return;
+    const h = this.first.life.sky.hours();
+    if (!failed) { delete this.fails[ban]; return; }
+    const b = this.fails[ban] ||= { n: 0, until: 0 };
+    b.n++;
+    if (b.n >= 2) b.until = h + Math.min(12, 1.5 * 2 ** (b.n - 2));
   }
 
   // Les besoins évoluent avec le temps qui passe
   live(dh) {
     const f = this.first, n = this.needs, t = this.traits;
-    const sleeping = f.action?.name === 'dormir';
+    const sleeping = f.action?.name === 'dormir', resting = f.action?.name === 'attendre';
     n.faim += 0.045 * dh * Math.sqrt(t.gourmandise);
     n.soif += 0.065 * dh;
-    n.fatigue += sleeping ? -0.16 * dh * (this.sleepQuality || 0.6) : 0.05 * dh;
+    n.fatigue += sleeping ? -0.16 * dh * (this.sleepQuality || 0.6) : resting ? -0.06 * dh : 0.05 * dh;
     const company = this.company();
     n.solitude += 0.035 * dh * t.sociabilite - 0.06 * dh * Math.min(1.5, company);
     n.ennui += 0.035 * dh * t.curiosite;
@@ -2403,43 +2624,43 @@ class Mind {
 
     // Boire
     if (this.needs.soif > 0.2) {
-      const w = f.findNearby('eau', 20);
+      const w = f.findNearby('eau', 20, this.skipBanned('boire'));
       if (w) add({ key: 'boire', prior: 'boire', name: 'boire', input: { x: w.x, z: w.z }, dist: w.dist, intent: "Je vais boire à l'eau, là-bas.", curious: "Cette eau est-elle bonne à boire ?" });
       else {
         const p = this.nearestPlace('eau');
-        if (p) add({ key: 'aller:eau', prior: 'boire', name: 'aller_vers_lieu', input: { lieu: p.name }, dist: this.distTo(p) , discount: 0.7, intent: `Je retourne boire à ${p.name}.` });
+        if (p && this.reachable(p)) add({ key: 'aller:eau', prior: 'boire', name: 'aller_vers_lieu', input: { lieu: p.name }, dist: this.distTo(p) , discount: 0.7, intent: `Je retourne boire à ${p.name}.` });
       }
     }
     // Manger
     if (this.needs.faim > 0.15) {
       for (const food of ['fleur rouge', 'fleur jaune', 'feuilles']) {
-        const s = f.findNearby(food, 16);
+        const s = f.findNearby(food, 16, this.skipBanned(`manger:${food}`));
         if (s) add({ key: `manger:${food}`, prior: 'manger', name: 'manger', input: { aliment: food, x: s.x, z: s.z, cell: s.cell }, dist: s.dist, intent: `Je vais manger ${food === 'feuilles' ? 'des feuilles' : 'une ' + food}.`, curious: food === 'feuilles' ? 'Ces feuilles se mangent-elles ?' : `Je me demande si cette ${food} se mange.` });
       }
       if (f.onGrass()) add({ key: 'manger:herbe', prior: 'manger', name: 'manger', input: { aliment: 'herbe' }, dist: 0, intent: "Je goûte l'herbe sous mes pieds.", curious: "Les moutons mangent de l'herbe... et moi ?" });
       const p = this.nearestPlace('nourriture');
-      if (p && this.distTo(p) > 6) add({ key: 'aller:nourriture', prior: 'manger', name: 'aller_vers_lieu', input: { lieu: p.name }, dist: this.distTo(p), discount: 0.8, intentKey: 'manger:fleur rouge', intent: `Je retourne à ${p.name} pour manger.` });
+      if (p && this.distTo(p) > 6 && this.reachable(p)) add({ key: 'aller:nourriture', prior: 'manger', name: 'aller_vers_lieu', input: { lieu: p.name }, dist: this.distTo(p), discount: 0.8, intentKey: 'manger:fleur rouge', intent: `Je retourne à ${p.name} pour manger.` });
     }
     // Dormir, ou chercher un endroit sûr pour la nuit
     if (night) {
       const here = this.shelter();
       add({ key: `dormir:${here}`, prior: 'dormir', name: 'dormir', input: {}, dist: 0, shelter: here, intent: here === 'dehors' ? (this.first.inventory.includes('couverture') ? 'Je dors ici, enroulé dans ma couverture.' : 'Je vais dormir ici.') : { feu: 'Je dors près du feu.', abri: 'Je dors dans mon abri.', cabane: "Je dors contre la cabane d'Aldo.", compagnie: 'Je dors près de quelqu\'un.', troupeau: 'Je dors au milieu des moutons.' }[here] });
       const myAbri = f.life.items?.structures.find((st) => st.type === 'abri');
-      if (here !== 'abri' && myAbri && Math.hypot(myAbri.x - f.x, myAbri.z - f.z) < 45) add({ key: 'rejoindre:abri', prior: 'rejoindre', valueKey: 'dormir:abri', name: 'marcher', input: this.walkToward(myAbri.x, myAbri.z), dist: Math.hypot(myAbri.x - f.x, myAbri.z - f.z), intent: 'Je rentre dormir dans mon abri.' });
+      if (here !== 'abri' && myAbri && Math.hypot(myAbri.x - f.x, myAbri.z - f.z) < 45 && f.canReach(myAbri.x, myAbri.z, 3)) add({ key: 'rejoindre:abri', prior: 'rejoindre', valueKey: 'dormir:abri', name: 'marcher', input: this.walkToward(myAbri.x, myAbri.z), dist: Math.hypot(myAbri.x - f.x, myAbri.z - f.z), intent: 'Je rentre dormir dans mon abri.' });
       const mira = f.life.entities.find((e) => e.name?.startsWith('Mira'));
-      if (here !== 'feu' && mira?.fire?.visible && f.met.has(mira.name) && f.dist(mira) < 45)
+      if (here !== 'feu' && mira?.fire?.visible && f.met.has(mira.name) && f.dist(mira) < 45 && f.canReach(mira.x, mira.z))
         add({ key: 'rejoindre:feu', prior: 'rejoindre', valueKey: 'dormir:feu', name: 's_approcher', input: { cible: mira.id }, dist: f.dist(mira), intent: 'Je rejoins le feu de Mira pour la nuit.' });
       const hutP = f.known.get('la cabane du berger');
-      if (here !== 'cabane' && hutP) add({ key: 'rejoindre:cabane', prior: 'rejoindre', valueKey: 'dormir:cabane', name: 'aller_vers_lieu', input: { lieu: hutP.name }, dist: this.distTo(hutP), intent: "Je vais passer la nuit près de la cabane d'Aldo." });
-      const sheep = f.life.entities.filter((e) => e.kind === 'Mouton' && f.dist(e) < 25);
+      if (here !== 'cabane' && hutP && this.reachable(hutP)) add({ key: 'rejoindre:cabane', prior: 'rejoindre', valueKey: 'dormir:cabane', name: 'aller_vers_lieu', input: { lieu: hutP.name }, dist: this.distTo(hutP), intent: "Je vais passer la nuit près de la cabane d'Aldo." });
+      const sheep = f.life.entities.filter((e) => e.kind === 'Mouton' && f.dist(e) < 25 && f.canReach(e.x, e.z));
       if (here !== 'troupeau' && sheep.length >= 3) add({ key: 'rejoindre:troupeau', prior: 'rejoindre', valueKey: 'dormir:troupeau', name: 's_approcher', input: { cible: sheep[0].id }, dist: f.dist(sheep[0]), intent: 'Je vais me blottir près des moutons.' });
       const abri = this.nearestPlace('abri');
-      if (abri && this.distTo(abri) > 5) add({ key: 'rejoindre:abri', prior: 'rejoindre', valueKey: 'dormir:dehors', name: 'aller_vers_lieu', input: { lieu: abri.name }, dist: this.distTo(abri), intent: `Je retourne à ${abri.name} pour la nuit.` });
+      if (abri && this.distTo(abri) > 5 && this.reachable(abri)) add({ key: 'rejoindre:abri', prior: 'rejoindre', valueKey: 'dormir:dehors', name: 'aller_vers_lieu', input: { lieu: abri.name }, dist: this.distTo(abri), intent: `Je retourne à ${abri.name} pour la nuit.` });
     } else if (this.needs.fatigue > 0.4) {
       add({ key: 'repos', prior: 'repos', name: 'attendre', input: { secondes: 15 }, dist: 0, intent: 'Je me pose un instant pour reprendre des forces.' });
     }
     // Les êtres autour de lui
-    const beings = f.life.entities.filter((e) => e !== f && f.dist(e) < (night ? 10 : 22)).sort((a, b) => f.dist(a) - f.dist(b));
+    const beings = f.life.entities.filter((e) => e !== f && f.dist(e) < (night ? 10 : 22) && f.canReach(e.x, e.z)).sort((a, b) => f.dist(a) - f.dist(b));
     let sheepDone = false, rabbitDone = false;
     for (const e of beings) {
       const d = f.dist(e);
@@ -2469,25 +2690,37 @@ class Mind {
     // Explorer l'inconnu
     if (!night || this.traits.prudence < 0.8) {
       const ex = this.bestExploreDirection();
-      if (ex) add({ key: 'explorer', prior: 'explorer', name: 'marcher', input: { direction: ex.dir, distance: 12 + Math.floor(Math.random() * 12) }, dist: 0, bonus: Math.min(0.15, ex.unseen / 200), intent: pick([`Je n'ai jamais vu ce qu'il y a ${au(ex.dir)}. Allons voir.`, `Le monde s'étend ${versLe(ex.dir)}. J'explore.`, `Qu'y a-t-il plus loin, ${versLe(ex.dir)} ?`]) });
+      if (ex) add({ key: 'explorer', ban: `explorer:${ex.dir}`, prior: 'explorer', name: 'marcher', input: { direction: ex.dir, distance: 12 + Math.floor(Math.random() * 12) }, dist: 0, bonus: Math.min(0.15, ex.unseen / 200), intent: pick([`Je n'ai jamais vu ce qu'il y a ${au(ex.dir)}. Allons voir.`, `Le monde s'étend ${versLe(ex.dir)}. J'explore.`, `Qu'y a-t-il plus loin, ${versLe(ex.dir)} ?`]) });
     }
     // Visiter un lieu connu mais pas encore vu de près
     for (const p of f.known.values()) {
-      if (p.personal || this.visitedPlace(p)) continue;
-      add({ key: 'visiter', prior: 'visiter', name: 'aller_vers_lieu', input: { lieu: p.name }, dist: this.distTo(p), intent: `On m'a parlé de ${p.name}. Je veux le voir.` });
+      if (p.personal || this.visitedPlace(p) || !this.reachable(p)) continue;
+      add({ key: 'visiter', ban: `visiter:${p.name}`, prior: 'visiter', name: 'aller_vers_lieu', input: { lieu: p.name }, dist: this.distTo(p), intent: `On m'a parlé de ${p.name}. Je veux le voir.` });
     }
     if (this.decisions % 4 === 0) add({ key: 'observer', prior: 'observer', name: 'observer', input: {}, dist: 0, intent: 'Je prends le temps de regarder autour de moi.' });
 
     this.objectOptions(add, night);
 
+    // Ce qui a échoué plusieurs fois de suite est mis de côté pour un temps
+    for (const o of opts) o.ban ||= this.banKey(o);
+    let pool = opts.filter((o) => !this.banned(o));
+    // Quand il s'est senti coincé, il a surtout envie de partir
+    const restless = this.restless > sky.hours();
+    if (restless && !night && !pool.some((o) => o.key === 'explorer')) {
+      const d = pick(DIRECTIONS);
+      pool.push({ key: 'explorer', ban: `explorer:${d}`, prior: 'explorer', name: 'marcher', input: { direction: d, distance: 20 }, dist: 0, intent: `Je pars ${versLe(d)}, n'importe où mais ailleurs.` });
+    }
     // Choix : chaque option est jugée selon les besoins, l'expérience, la nouveauté et un peu de hasard
-    for (const o of opts) o.score = this.score(o);
-    opts.sort((a, b) => b.score - a.score);
-    const o = opts[0];
+    for (const o of pool) {
+      o.score = this.score(o);
+      if (restless) o.score += ['marcher', 'aller_vers_lieu'].includes(o.name) ? 0.6 : ['dormir', 'boire', 'manger'].includes(o.name) ? 0 : -0.3;
+    }
+    pool.sort((a, b) => b.score - a.score);
+    const o = pool[0];
     if (!o) { this.cooldown = 2; return; }
     this.current = { key: o.key, opt: o, needs: { ...this.needs } };
     if (o.name === 'dormir') { this.sleepCtx = o.shelter; this.sleepQuality = this.qualityOf(o.shelter); this.fatigueAtSleep = this.needs.fatigue; }
-    const thought = this.compose(o, opts);
+    const thought = this.compose(o, pool);
     this.lastThought = thought;
     f.think(thought);
     f.start(o.name, o.input);
@@ -2505,28 +2738,28 @@ class Mind {
     // Ramasser ce qu'il voit
     if (inv.length < 10) {
       const seenTypes = new Set();
-      for (const it of items.around(f.x, f.z, night ? 6 : 14).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))) {
+      for (const it of items.around(f.x, f.z, night ? 6 : 14).filter((it) => f.canReach(it.x, it.z, 0)).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z))) {
         if (seenTypes.has(it.type) || count(it.type) >= 3) continue;
         seenTypes.add(it.type);
         const novel = !this.K[`ramasser:${it.type}`];
-        add({ key: `ramasser:${it.type}`, prior: 'ramasser', name: 'ramasser', input: { objet: it.id }, dist: Math.hypot(it.x - f.x, it.z - f.z), bonus: this.usefulness(it.type),
+        add({ key: `ramasser:${it.type}`, ban: `ramasser#${it.id}`, prior: 'ramasser', name: 'ramasser', input: { objet: it.id }, dist: Math.hypot(it.x - f.x, it.z - f.z), bonus: this.usefulness(it.type),
           intent: `Tiens, ${nomDe(it.type)}. Ça pourrait servir.`, curious: novel ? `Qu'est-ce que c'est, là ? On dirait ${nomDe(it.type)}...` : undefined });
       }
     }
     // Couper des branches avec l'outil
-    if (has('outil') && count('branche') < 3 && (this.knows('feu') || this.ideas['branche+corde'])) {
-      const t = f.findNearby('feuilles', 14);
+    if (has('outil') && count('branche') < 3 && (this.knows('feu') || this.ideas['branche+corde'] || this.lacking('branche'))) {
+      const t = f.findNearby('feuilles', 14, this.skipBanned('couper'));
       if (t) add({ key: 'couper', prior: 'couper', name: 'couper', input: { x: t.x, z: t.z }, dist: t.dist, bonus: 0.12, intent: "Avec mon outil, je vais couper quelques branches." });
     }
     // Le bol
     if (has('bol plein') && this.needs.soif > 0.35) add({ key: 'boire_bol', prior: 'boire_bol', name: 'boire_bol', input: {}, dist: 0, intent: "Je bois l'eau de mon bol." });
     if (has('bol') && this.needs.soif < 0.5) {
-      const w = f.findNearby('eau', 10);
+      const w = f.findNearby('eau', 10, this.skipBanned('remplir'));
       if (w) add({ key: 'remplir', prior: 'remplir', name: 'remplir', input: { x: w.x, z: w.z }, dist: w.dist, bonus: 0.1, intent: "Je remplis mon bol, pour plus tard." });
     }
     // Offrir un cadeau
     const gift = inv.find((t) => ITEMS[t]?.tags.includes('cadeau'));
-    if (gift) for (const e of f.life.entities) if (e.kind === 'PNJ' && e.state !== 'dort' && f.dist(e) < 20 && f.met.has(e.name))
+    if (gift) for (const e of f.life.entities) if (e.kind === 'PNJ' && e.state !== 'dort' && f.dist(e) < 20 && f.met.has(e.name) && f.canReach(e.x, e.z))
       add({ key: `offrir:${e.name}`, prior: 'offrir', name: 'offrir', input: { cible: e.id, objet: gift }, dist: f.dist(e), being: e, bonus: 0.15, intent: `Je vais offrir ${nomDe(gift)} à ${e.name.split(' ')[0]}.` });
     // Assembler deux objets : c'est là que naissent les créations
     const types = [...new Set(inv)].filter((t) => t !== 'bol plein');
@@ -2541,9 +2774,47 @@ class Mind {
 
   knows(make) { return this.inventions.some((x) => x.make === make); }
 
+  // A-t-il sur lui tout ce qu'il a appris qu'il fallait pour cette combinaison ?
+  ready(k) {
+    const inv = this.first.inventory, count = (t) => inv.filter((x) => x === t).length;
+    const recipe = RECIPES[k];
+    const need = this.lacks[k] || (recipe?.need && this.knows(recipe.make) ? recipe.need : null);
+    if (!need) return true;
+    return Object.entries(need).every(([t, n]) => count(t) >= n);
+  }
+  // Un matériau lui manque-t-il pour une idée en cours ?
+  lacking(type) {
+    const inv = this.first.inventory, have = inv.filter((x) => x === type).length;
+    for (const [k, need] of Object.entries(this.lacks)) {
+      if (this.ideas[k]?.done && !RECIPES[k]?.need) continue;
+      const [a, b] = k.split('+');
+      if (!inv.includes(a) || !inv.includes(b)) continue;
+      if ((need[type] || 0) > have) return true;
+    }
+    return false;
+  }
+
+  // Ce qui identifie une option pour se souvenir de ses échecs (la cible compte : un autre arbre peut marcher)
+  banKey(o) {
+    const i = o.input || {};
+    if (o.name === 'assembler') return o.key;
+    if (i.objet !== undefined) return `${o.key}#${i.objet}`;
+    if (i.cible !== undefined) return `${o.key}#${i.cible}`;
+    if (i.lieu) return `${o.key}@${i.lieu}`;
+    if (i.x !== undefined) return `${o.key}@${Math.floor(i.x)},${Math.floor(i.z)}`;
+    if (i.direction) return `${o.key}:${i.direction}`;
+    return o.key;
+  }
+  // Pour chercher une ressource en ignorant les endroits où il a déjà échoué
+  skipBanned(key) {
+    if (!Object.keys(this.fails).some((k) => k.startsWith(key + '@'))) return null;
+    return (s) => this.banned({ ban: `${key}@${Math.floor(s.x)},${Math.floor(s.z)}` });
+  }
+  reachable(p) { return !!this.first.reachPoint(p.x, p.z, 8); }
+
   // Un objet est utile s'il manque pour une idée ou une création connue
   usefulness(type) {
-    let u = 0;
+    let u = this.lacking(type) ? 0.35 : 0;
     for (const [k, idea] of Object.entries(this.ideas)) if (!idea.failed && k.split('+').includes(type)) u = Math.max(u, 0.12);
     for (const inv of this.inventions) if (inv.how?.split('+').includes(type) || (inv.make === 'feu' && type === 'branche') || (inv.make === 'abri' && type === 'branche')) u = Math.max(u, 0.15);
     for (const n of Object.keys(NEED_TAGS)) if (ITEMS[type].tags.some((t) => NEED_TAGS[n].includes(t))) u += 0.05 * this.urgency(n);
@@ -2555,6 +2826,8 @@ class Mind {
     const tags = [...new Set([...ITEMS[a].tags, ...ITEMS[b].tags])];
     const base = { key: `assembler:${k}`, prior: 'assembler', name: 'assembler', input: { a, b }, dist: 0 };
     const recipe = RECIPES[k];
+    // Il sait qu'il manque quelque chose : inutile d'essayer tant qu'il ne l'a pas trouvé
+    if (!this.ready(k)) return null;
     // Création déjà maîtrisée : on la refait si elle sert maintenant
     if (recipe && this.knows(recipe.make)) {
       const m = recipe.make, has = (t) => f.inventory.includes(t);
@@ -2575,7 +2848,8 @@ class Mind {
       const relevant = NEEDS.reduce((s, n) => s + this.urgency(n) * tags.filter((t) => NEED_TAGS[n].includes(t)).length * 0.5, 0);
       const trust = idea.from === 'moi' ? 1 : 1 + Math.max(0, this.rel[Object.keys(this.rel).find((k) => k.startsWith(idea.from)) || '']?.aff || 0);
       const goal = { feu: 0.6 * (this.urgency('peur') + this.urgency('fatigue')) }[RECIPES[k]?.make] || 0;
-      return { ...base, bonus: (0.45 + relevant + goal) * trust, intent: idea.from === 'moi' ? `Les étincelles de tout à l'heure... avec des branches, peut-être ?` : `${idea.from} m'a dit : « ${idea.text} » Essayons !` };
+      const mine = k === 'pierre+silex' ? `Les étincelles de tout à l'heure... avec des branches, peut-être ?` : `${cap(nomDe(a))} et ${nomDe(b)} : j'ai failli réussir. Cette fois, j'ai ce qu'il faut.`;
+      return { ...base, bonus: (0.45 + relevant + goal) * trust, intent: idea.from === 'moi' ? mine : `${idea.from} m'a dit : « ${idea.text} » Essayons !` };
     }
     // Hypothèse personnelle : les propriétés des objets répondent-elles à un besoin ?
     let promise = 0, reason = null;
@@ -2662,11 +2936,23 @@ class Mind {
         }
         if (this.ideas[k]) this.ideas[k].done = true;
       } else if (effect.partial) {
-        if (k === 'pierre+silex') { this.inspiration['combustible'] = (this.inspiration['combustible'] || 0) + 1; this.inspiration['étincelle'] = (this.inspiration['étincelle'] || 0) + 1; }
-        this.ideas[k] = { from: 'moi', text: 'presque : il manquait quelque chose' };
+        // Presque ! Il retient ce qui manquait, et n'essaiera plus avant de l'avoir (c'était la cause du blocage :
+        // il recommençait sans fin « branche + corde » alors qu'il lui manquait une branche)
+        const first = !this.lacks[k];
+        this.lacks[k] = { ...(RECIPES[k]?.need || {}) };
+        if (k === 'pierre+silex' && first) { this.inspiration['combustible'] = (this.inspiration['combustible'] || 0) + 1; this.inspiration['étincelle'] = (this.inspiration['étincelle'] || 0) + 1; }
+        if (!this.ideas[k] || this.ideas[k].failed) this.ideas[k] = { from: 'moi', text: 'presque : il manquait quelque chose' };
+        if (first) {
+          const miss = Object.keys(RECIPES[k]?.need || {}).map((t) => t + 's').join(', ');
+          this.remember(k === 'pierre+silex' ? 'Des étincelles... Il faudrait quelque chose à faire brûler.' : `Il me manque des ${miss} pour ça. Il faut en trouver.`, 0.1);
+          this.note(k === 'pierre+silex' ? 'Silex + pierre font des étincelles. Il faudrait des branches.' : `Pour ${k.replace('+', ' + ')}, il me faut plus de ${miss}.`);
+        }
       } else if (this.ideas[k]) this.ideas[k].failed = true;
     }
     if (effect.creation === 'abri' && effect.ok) this.makePlace('abri');
+    // Échecs répétés : on met cette option de côté un moment
+    const failed = effect.partial || /Impossible|n'arrives pas|ne trouves pas|perds|plus rien|ne vois pas|ne peux pas|n'as pas|laisses tomber|pas de passage/.test(result);
+    if (cur?.opt) this.recordFail(cur.opt.ban, failed);
     if (!cur || !cur.key) return;
     // Récompense : ce que l'action a soulagé, pondéré par le besoin qu'il en avait
     let r = 0;
@@ -2768,16 +3054,17 @@ class Mind {
   }
 
   bestExploreDirection() {
-    const f = this.first, w = f.world, n = w.size;
+    const f = this.first, w = f.world, n = w.size, reg = w.regionOf(f.x, f.z);
     let best = null;
     DIRECTIONS.forEach((d, i) => {
+      if (this.banned({ ban: `explorer:${d}` })) return; // direction déjà essayée en vain
       let unseen = 0, walk = 0;
       for (let r = 8; r <= 26; r += 3) for (let s = -6; s <= 6; s += 3) {
         const [vx, vz] = RDIRS[i];
         const x = Math.floor(f.x + vx * r - vz * s), z = Math.floor(f.z + vz * r + vx * s);
         if (x < 1 || z < 1 || x >= n - 1 || z >= n - 1) continue;
         if (!f.seen[z * n + x]) unseen++;
-        if (w.standHeight(x, z) !== null) walk++;
+        if (w.regionOf(x, z) === reg) walk++;
       }
       const score = unseen + walk * 0.3 + Math.random() * 4;
       if (walk > 3 && (!best || score > best.score)) best = { dir: d, score, unseen };
@@ -2867,12 +3154,12 @@ class Mind {
   }
 
   serialize() {
-    return { traits: this.traits, needs: this.needs, malaise: this.malaise, humeur: this.humeur, K: this.K, rel: this.rel, places: this.places, facts: this.facts, factKeys: this.factKeys, memories: this.memories, visited: [...(this.visited || [])], ideas: this.ideas, inventions: this.inventions, inspiration: this.inspiration, inspiredFire: !!this.inspiredFire };
+    return { traits: this.traits, needs: this.needs, malaise: this.malaise, humeur: this.humeur, K: this.K, rel: this.rel, places: this.places, facts: this.facts, factKeys: this.factKeys, memories: this.memories, visited: [...(this.visited || [])], ideas: this.ideas, inventions: this.inventions, inspiration: this.inspiration, inspiredFire: !!this.inspiredFire, lacks: this.lacks };
   }
   restore(d) {
     Object.assign(this, { traits: d.traits || this.traits, needs: { ...this.needs, ...d.needs }, malaise: d.malaise || 0, humeur: d.humeur || 0, K: d.K || {}, rel: d.rel || {}, places: d.places || [], facts: d.facts || [], factKeys: d.factKeys || {}, memories: d.memories || [] });
     this.visited = new Set(d.visited || []);
-    this.ideas = d.ideas || {}; this.inventions = d.inventions || []; this.inspiration = d.inspiration || {}; this.inspiredFire = !!d.inspiredFire;
+    this.ideas = d.ideas || {}; this.inventions = d.inventions || []; this.inspiration = d.inspiration || {}; this.inspiredFire = !!d.inspiredFire; this.lacks = d.lacks || {};
     for (const p of this.places) this.first.known.set(p.name, p);
     this.born = false;
   }
@@ -2885,11 +3172,15 @@ function f_met(first, e) { return first.met.has(e.name); }
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed')) || 1337;
 
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+// Résolution adaptative : on part d'une netteté raisonnable et on l'ajuste selon la fluidité réelle
+const maxRatio = Math.min(devicePixelRatio, 1.5);
+let pixelRatio = maxRatio;
+renderer.setPixelRatio(pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.autoUpdate = false; // les ombres sont recalculées une image sur deux
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
@@ -3002,9 +3293,12 @@ function updateInfo() {
 
 // ---------- Panneau de First ----------
 const proxy = params.get('proxy'); // plus tard : adresse du serveur Cloudflare
+// Le panneau est redessiné au plus 4 fois par seconde, même quand First décide très vite (temps accéléré)
+let firstDirty = true;
+const markDirty = () => { firstDirty = true; };
 const brains = {
-  emergent: new Mind(first, { onUpdate: () => renderFirst(true) }),
-  claude: new Brain(first, { onUpdate: () => renderFirst(true) }),
+  emergent: new Mind(first, { onUpdate: markDirty }),
+  claude: new Brain(first, { onUpdate: markDirty }),
 };
 let brain = brains.emergent;
 const brainSel = $('f-brain');
@@ -3051,6 +3345,7 @@ $('f-follow').onclick = recenter;
 $('f-budget').onchange = () => { brains.claude.budget = Number($('f-budget').value) || brains.claude.budget; };
 function renderFirst(force) {
   if (!force && !panelOpen()) return;
+  firstDirty = false;
   $('f-day').textContent = `jour ${firstDay()}`;
   $('f-status').textContent = brain.status;
   $('f-state').textContent = first.state;
@@ -3064,10 +3359,21 @@ function renderFirst(force) {
 }
 
 const followTarget = new THREE.Vector3();
-let hudTick = 0;
+let hudTick = 0, shadowFrame = 0, perfT = 0, perfFrames = 0;
 const clock = new THREE.Clock();
+const dayEl = $('daycount'), countsEl = $('counts');
+const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
 renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.1);
+  const raw = clock.getDelta();
+  const dt = Math.min(raw, 0.1);
+  // Mesure de fluidité : baisse un peu la résolution si l'ordinateur peine, la remonte s'il est à l'aise
+  if (raw < 0.25) { perfT += raw; perfFrames++; }
+  if (perfT > 2.5) {
+    const avg = perfT / perfFrames;
+    perfT = 0; perfFrames = 0;
+    const next = avg > 1 / 28 ? Math.max(0.75, pixelRatio - 0.25) : avg < 1 / 50 ? Math.min(maxRatio, pixelRatio + 0.25) : pixelRatio;
+    if (next !== pixelRatio) { pixelRatio = next; renderer.setPixelRatio(pixelRatio); }
+  }
   sky.update(dt);
   // L'accélération du temps (x10, x60) accélère aussi la vie : on découpe en petits pas pour rester précis
   const simDt = sky.paused ? 0 : dt * sky.speed;
@@ -3086,12 +3392,13 @@ renderer.setAnimationLoop(() => {
     updateInfo();
     renderFirst();
     const c = life.counts();
-    $('counts').textContent = `${c['Lapin'] || 0} lapins · ${c['Mouton'] || 0} moutons · ${c['PNJ'] || 0} PNJ`;
+    setText(countsEl, `${c['Lapin'] || 0} lapins · ${c['Mouton'] || 0} moutons · ${c['PNJ'] || 0} PNJ`);
+    setText(dayEl, `Jour ${firstDay()} de First`);
+    setText(phaseEl, sky.isNight() ? 'Nuit' : 'Jour');
+    if (document.activeElement !== timeSlider) timeSlider.value = Math.round(sky.time * 1000);
   }
-  clockEl.textContent = sky.clock();
-  $('daycount').textContent = `Jour ${firstDay()} de First`;
-  phaseEl.textContent = sky.isNight() ? 'Nuit' : 'Jour';
-  if (document.activeElement !== timeSlider) timeSlider.value = Math.round(sky.time * 1000);
+  setText(clockEl, sky.clock());
+  if ((shadowFrame++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
 });
 
