@@ -1,0 +1,2620 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Voxel World</title>
+  <style>
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #000; font-family: system-ui, sans-serif; }
+    canvas { display: block; }
+    #hud { position: fixed; top: 12px; left: 12px; color: #fff; background: rgba(10, 20, 30, .55); padding: 10px 14px; border-radius: 10px; backdrop-filter: blur(4px); user-select: none; min-width: 210px; }
+    #hud h1 { margin: 0 0 6px; font-size: 16px; letter-spacing: .5px; }
+    #clockrow { display: flex; align-items: baseline; gap: 8px; font-size: 22px; font-variant-numeric: tabular-nums; }
+    #phase { font-size: 13px; opacity: .8; }
+    #controls { display: flex; gap: 4px; margin-top: 8px; }
+    button { min-width: 30px; background: rgba(255, 255, 255, .15); color: #fff; border: 0; border-radius: 6px; padding: 4px 8px; cursor: pointer; font-size: 13px; }
+    button.on, button:hover { background: rgba(255, 255, 255, .35); }
+    input[type=range] { width: 100%; margin-top: 8px; }
+    #help { position: fixed; bottom: 12px; left: 12px; color: #fff; font-size: 12px; background: rgba(10, 20, 30, .45); padding: 6px 10px; border-radius: 8px; }
+    #counts { font-size: 12px; opacity: .85; margin-top: 6px; }
+    #info { display: none; position: fixed; top: 12px; right: 12px; width: 260px; color: #fff; background: rgba(10, 20, 30, .6); padding: 10px 14px; border-radius: 10px; backdrop-filter: blur(4px); font-size: 13px; }
+    #info h2 { margin: 0 0 2px; font-size: 16px; }
+    #info .kind { opacity: .7; font-size: 12px; }
+    #info .row { margin-top: 6px; }
+    #i-log { white-space: pre-line; font-size: 11px; opacity: .8; margin-top: 8px; border-top: 1px solid rgba(255,255,255,.2); padding-top: 6px; font-variant-numeric: tabular-nums; }
+    #info .btns { display: flex; gap: 4px; margin-top: 8px; }
+    #first-btn { margin-top: 8px; width: 100%; background: #3a63b8; font-weight: 600; }
+    #first-panel { display: none; position: fixed; bottom: 48px; right: 12px; width: 340px; max-height: calc(100vh - 80px); overflow: auto; color: #fff; background: rgba(10, 20, 30, .72); padding: 12px 14px; border-radius: 10px; backdrop-filter: blur(4px); font-size: 13px; }
+    #first-panel h2 { margin: 0 0 6px; font-size: 16px; }
+    #first-panel label { display: block; margin-top: 6px; font-size: 12px; opacity: .85; }
+    #first-panel input[type=password], #first-panel input[type=number], #first-panel select { width: 100%; box-sizing: border-box; margin-top: 2px; padding: 4px 6px; border-radius: 6px; border: 0; background: rgba(255,255,255,.9); }
+    #first-panel .small { font-size: 11px; opacity: .65; margin-top: 4px; }
+    #f-mind { font: 11px/1.45 ui-monospace, Menlo, monospace; white-space: pre-wrap; margin: 8px 0 0; padding-top: 6px; border-top: 1px solid rgba(255,255,255,.2); }
+    #f-thought { font-style: italic; margin-top: 8px; }
+    #f-log { white-space: pre-line; font-size: 11px; opacity: .8; margin-top: 8px; border-top: 1px solid rgba(255,255,255,.2); padding-top: 6px; }
+    #f-status { margin-top: 8px; color: #ffd98a; }
+    button:disabled { opacity: .4; cursor: default; }
+    #seedrow { font-size: 11px; opacity: .6; margin-top: 4px; }
+  </style>
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+        "@anthropic-ai/sdk": "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.17.0/+esm"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="hud">
+    <h1>Voxel World</h1>
+    <div id="clockrow"><span id="clock">--:--</span><span id="phase"></span></div>
+    <div id="controls">
+      <button id="pause" title="Pause">⏸</button>
+      <button data-speed="1" class="on">x1</button>
+      <button data-speed="10">x10</button>
+      <button data-speed="60">x60</button>
+    </div>
+    <input id="time" type="range" min="0" max="999" value="300" title="Heure de la journée" />
+    <div id="counts"></div>
+    <button id="first-btn">First</button>
+    <div id="seedrow">Graine du monde : <span id="seed"></span></div>
+  </div>
+  <div id="info">
+    <h2 id="i-name"></h2>
+    <div class="kind" id="i-kind"></div>
+    <div class="row">État : <b id="i-state"></b></div>
+    <div class="row">Position : <span id="i-pos"></span></div>
+    <div id="i-log"></div>
+    <div class="btns"><button id="follow">Suivre</button><button id="close">Fermer</button></div>
+  </div>
+  <div id="first-panel">
+    <h2>First</h2>
+    <div>État : <b id="f-state"></b></div>
+    <label>Cerveau<select id="f-brain"><option value="emergent">Esprit émergent (gratuit, intégré)</option><option value="claude">Claude (clé API payante)</option></select></label>
+    <div id="f-claude" style="display:none">
+    <div id="f-keyrow">
+      <label>Clé API Claude<input id="f-key" type="password" placeholder="sk-ant-..." autocomplete="off" /></label>
+      <label style="display:flex;gap:6px;align-items:center"><input id="f-remember" type="checkbox" /> Se souvenir de la clé sur cet appareil</label>
+      <div class="small">La clé reste dans ce navigateur et part seulement vers l'API d'Anthropic. Elle n'est jamais dans le dépôt. Ne la colle pas sur un ordinateur partagé.</div>
+    </div>
+    <label>Modèle<select id="f-model"></select></label>
+    <label>Plafond de dépense pour cette session ($)<input id="f-budget" type="number" min="0.1" step="0.5" value="1" /></label>
+    </div>
+    <div class="btns" style="display:flex;gap:4px;margin-top:8px"><button id="f-wake">Réveiller First</button><button id="f-pause">Pause</button><button id="f-follow">Suivre</button><button id="f-forget" title="Effacer la mémoire de First">Oublier</button></div>
+    <div id="f-status"></div>
+    <div id="f-stats" class="small"></div>
+    <div id="f-thought"></div>
+    <pre id="f-mind"></pre>
+    <div id="f-log"></div>
+  </div>
+  <div id="help">Clic gauche : tourner · Molette : zoom · Clic droit : se déplacer · Clic sur une créature : la suivre</div>
+  <script type="module">
+import * as THREE from 'three';
+import Anthropic from '@anthropic-ai/sdk';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+// ===== noise.js =====
+// Bruit de valeur 2D déterministe (seedé) + fBm. Pas de dépendance externe.
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+// Hash entier 2D -> [0,1)
+function hash2(x, y, seed = 0) {
+  let h = Math.imul(x | 0, 374761393) ^ Math.imul(y | 0, 668265263) ^ Math.imul(seed | 0, 2147483647);
+  h = Math.imul(h ^ (h >>> 13), 1274126177);
+  h ^= h >>> 16;
+  return (h >>> 0) / 4294967296;
+}
+
+const smooth = (t) => t * t * t * (t * (t * 6 - 15) + 10);
+const lerp = (a, b, t) => a + (b - a) * t;
+
+function valueNoise2(x, y, seed = 0) {
+  const xi = Math.floor(x), yi = Math.floor(y);
+  const xf = x - xi, yf = y - yi;
+  const a = hash2(xi, yi, seed), b = hash2(xi + 1, yi, seed);
+  const c = hash2(xi, yi + 1, seed), d = hash2(xi + 1, yi + 1, seed);
+  const u = smooth(xf), v = smooth(yf);
+  return lerp(lerp(a, b, u), lerp(c, d, u), v) * 2 - 1; // [-1,1]
+}
+
+function fbm2(x, y, seed = 0, octaves = 4, lacunarity = 2, gain = 0.5) {
+  let amp = 1, freq = 1, sum = 0, norm = 0;
+  for (let i = 0; i < octaves; i++) {
+    sum += amp * valueNoise2(x * freq, y * freq, seed + i * 101);
+    norm += amp;
+    amp *= gain;
+    freq *= lacunarity;
+  }
+  return sum / norm;
+}
+
+// ===== world.js =====
+// Génération du monde en voxels et construction du maillage (faces visibles uniquement).
+
+const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, SAND = 4, WOOD = 5, LEAVES = 6, SNOW = 7, FLOWER_RED = 8, FLOWER_YELLOW = 9, PLANKS = 10, ROOF = 11;
+
+// Palette inspirée des grandes plaines d'un royaume fantastique : verts vifs, eau turquoise.
+const COLORS = {
+  [GRASS]: [0x6fbf4a, 0x7ccc52, 0x63b043],
+  [DIRT]: [0x8b6a43, 0x7d5f3b],
+  [STONE]: [0x8e9196, 0x7f8287, 0x9a9da1],
+  [SAND]: [0xe6d39a, 0xdcc88d],
+  [WOOD]: [0x6b4a2b, 0x5e4126],
+  [LEAVES]: [0x3f8f35, 0x48a03c, 0x377f2f],
+  [SNOW]: [0xf4f7fb],
+  [FLOWER_RED]: [0xe0473c],
+  [FLOWER_YELLOW]: [0xf2d43a],
+  [PLANKS]: [0xb58552, 0xa97b4b],
+  [ROOF]: [0xb8443a, 0xa83c33],
+};
+
+class World {
+  constructor({ size = 160, height = 40, seed = 1337, waterLevel = 7 } = {}) {
+    this.size = size;
+    this.height = height;
+    this.seed = seed;
+    this.waterLevel = waterLevel;
+    this.blocks = new Uint8Array(size * size * height);
+    this.heightMap = new Int16Array(size * size);
+    this.generate();
+  }
+
+  idx(x, y, z) { return (y * this.size + z) * this.size + x; }
+  inBounds(x, y, z) { return x >= 0 && z >= 0 && y >= 0 && x < this.size && z < this.size && y < this.height; }
+  get(x, y, z) { return this.inBounds(x, y, z) ? this.blocks[this.idx(x, y, z)] : AIR; }
+  set(x, y, z, b) { if (this.inBounds(x, y, z)) this.blocks[this.idx(x, y, z)] = b; }
+
+  // Hauteur du sol (surface solide) en une colonne
+  surfaceHeight(x, z) { return this.heightMap[z * this.size + x]; }
+
+  terrainHeight(x, z) {
+    const s = this.seed, n = this.size;
+    // Plaine douce
+    let h = 10 + fbm2(x / 48, z / 48, s, 4) * 4;
+    // Collines arrondies
+    const hills = Math.max(0, fbm2(x / 30, z / 30, s + 7, 3) + 0.1);
+    h += hills * hills * 18;
+    // Relief montagneux sur les bords, pour fermer l'horizon
+    const dx = Math.abs(x - n / 2) / (n / 2), dz = Math.abs(z - n / 2) / (n / 2);
+    const edge = Math.max(0, Math.max(dx, dz) - 0.72) / 0.28;
+    h += edge * edge * (16 + fbm2(x / 12, z / 12, s + 3, 3) * 8);
+    // Rivière sinueuse
+    const r = Math.abs(fbm2(x / 70, z / 70, s + 21, 3));
+    if (r < 0.07) h = Math.min(h, this.waterLevel - 2 + (r / 0.07) * 4);
+    // Un lac
+    const lx = n * 0.68, lz = n * 0.34;
+    const ld = Math.hypot(x - lx, z - lz) + fbm2(x / 10, z / 10, s + 5, 2) * 5;
+    if (ld < 14) h = Math.min(h, this.waterLevel - 3 + (ld / 14) * 5);
+    return Math.max(2, Math.min(this.height - 12, Math.floor(h)));
+  }
+
+  generate() {
+    const { size: n, waterLevel } = this;
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+      const h = this.terrainHeight(x, z);
+      this.heightMap[z * n + x] = h;
+      const nearWater = h <= waterLevel;
+      for (let y = 0; y <= h; y++) {
+        let b;
+        if (y === h) b = nearWater ? SAND : (h > 26 ? SNOW : h > 21 ? STONE : GRASS);
+        else if (y > h - 3) b = nearWater ? SAND : (h > 21 ? STONE : DIRT);
+        else b = STONE;
+        this.set(x, y, z, b);
+      }
+    }
+    // Plages : le sable s'étend un peu autour de l'eau
+    for (let z = 1; z < n - 1; z++) for (let x = 1; x < n - 1; x++) {
+      const h = this.surfaceHeight(x, z);
+      if (h !== waterLevel + 1 || this.get(x, h, z) !== GRASS) continue;
+      for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        if (this.surfaceHeight(x + ox, z + oz) <= waterLevel) { this.set(x, h, z, SAND); break; }
+      }
+    }
+    this.placeBridges();
+    this.decorate();
+  }
+
+  // Ponts de bois au-dessus de la rivière, pour que les rives ne soient pas coupées l'une de l'autre
+  placeBridges() {
+    const n = this.size, W = this.waterLevel;
+    this.bridges = new Map();
+    const lx = n * 0.68, lz = n * 0.34;
+    const dry = (x, z) => this.surfaceHeight(x, z) >= W && this.surfaceHeight(x, z) <= W + 2;
+    const cands = [];
+    for (const horiz of [true, false]) for (let a = 6; a < n - 6; a++) {
+      let start = -1;
+      for (let b = 1; b < n - 1; b++) {
+        const x = horiz ? b : a, z = horiz ? a : b;
+        const wet = this.surfaceHeight(x, z) < W;
+        if (wet && start < 0) start = b;
+        if (!wet && start >= 0) {
+          const len = b - start;
+          const [x0, z0] = horiz ? [start - 1, a] : [a, start - 1];
+          const mx = horiz ? start + len / 2 : a, mz = horiz ? a : start + len / 2;
+          if (len >= 2 && len <= 9 && dry(x0, z0) && dry(x, z) && Math.hypot(mx - lx, mz - lz) > 20) cands.push({ horiz, a, start, len, mx, mz });
+          start = -1;
+        }
+      }
+    }
+    cands.sort((p, q) => p.len - q.len);
+    const chosen = [];
+    for (const c of cands) {
+      if (chosen.length >= 7) break;
+      if (chosen.some((o) => Math.hypot(o.mx - c.mx, o.mz - c.mz) < 28)) continue;
+      chosen.push(c);
+    }
+    for (const c of chosen) for (let k = -1; k <= c.len; k++) for (let w = 0; w < 2; w++) {
+      const x = c.horiz ? c.start + k : c.a + w, z = c.horiz ? c.a + w : c.start + k;
+      if (this.surfaceHeight(x, z) >= W) continue;
+      this.set(x, W + 1, z, PLANKS);
+      this.bridges.set(z * n + x, W + 1);
+    }
+    this.bridgeCount = chosen.length;
+  }
+
+  decorate() {
+    const rand = mulberry32(this.seed * 31 + 7);
+    const n = this.size;
+    this.trees = [];
+    const forest = (x, z) => fbm2(x / 25, z / 25, this.seed + 50, 2);
+    this.placeHut();
+    const hut = this.hut;
+    for (let z = 4; z < n - 4; z++) for (let x = 4; x < n - 4; x++) {
+      const h = this.surfaceHeight(x, z);
+      if (this.get(x, h, z) !== GRASS) continue;
+      if (hut && x > hut.x0 - 6 && x < hut.x1 + 6 && z > hut.z0 - 6 && z < hut.z1 + 6) continue;
+      const density = forest(x, z) > 0.35 ? 0.03 : 0.002;
+      const r = hash2(x, z, this.seed + 99);
+      if (r < density && this.trees.every(t => Math.abs(t.x - x) > 4 || Math.abs(t.z - z) > 4)) {
+        this.placeTree(x, h + 1, z, rand);
+      } else if (r > 0.985) {
+        this.set(x, h + 1, z, r > 0.993 ? FLOWER_RED : FLOWER_YELLOW);
+      } else if (r > 0.978 && r < 0.98) {
+        this.placeRock(x, h + 1, z, rand);
+      }
+    }
+  }
+
+  // Cabane du berger : cherche une zone plate et sèche près du centre
+  placeHut() {
+    const n = this.size, S = 7;
+    let best = null;
+    for (let z = n * 0.3 | 0; z < n * 0.7 - S; z += 2) for (let x = n * 0.3 | 0; x < n * 0.7 - S; x += 2) {
+      let mn = 99, mx = -99, ok = true;
+      for (let dz = -2; dz < S + 2 && ok; dz++) for (let dx = -2; dx < S + 2; dx++) {
+        const h = this.surfaceHeight(x + dx, z + dz);
+        if (h <= this.waterLevel + 1) { ok = false; break; }
+        mn = Math.min(mn, h); mx = Math.max(mx, h);
+      }
+      if (!ok) continue;
+      const score = (mx - mn) * 10 + Math.hypot(x - n / 2, z - n / 2) * 0.1;
+      if (!best || score < best.score) best = { x, z, score, h: Math.round((mn + mx) / 2) };
+    }
+    if (!best) return;
+    const { x: x0, z: z0, h } = best;
+    // Terrassement
+    for (let dz = -2; dz < S + 2; dz++) for (let dx = -2; dx < S + 2; dx++) {
+      const x = x0 + dx, z = z0 + dz;
+      for (let y = 1; y < this.height; y++) {
+        if (y < h) { if (this.get(x, y, z) === AIR) this.set(x, y, z, DIRT); }
+        else if (y === h) this.set(x, y, z, GRASS);
+        else this.set(x, y, z, AIR);
+      }
+      this.heightMap[z * n + x] = h;
+    }
+    // Plancher, murs, porte et toit en escalier
+    for (let dz = 0; dz < S; dz++) for (let dx = 0; dx < S; dx++) {
+      const x = x0 + dx, z = z0 + dz;
+      this.set(x, h, z, PLANKS);
+      const edge = dx === 0 || dz === 0 || dx === S - 1 || dz === S - 1;
+      const corner = (dx === 0 || dx === S - 1) && (dz === 0 || dz === S - 1);
+      const door = dz === S - 1 && dx === 3;
+      const window = !corner && (dx === 0 || dx === S - 1) && dz === 3;
+      if (edge) for (let y = 1; y <= 3; y++) {
+        if (door && y <= 2) continue;
+        if (window && y === 2) continue;
+        this.set(x, h + y, z, corner ? WOOD : PLANKS);
+      }
+    }
+    for (let k = 0; k <= 3; k++) for (let dz = -1 + k; dz <= S - k; dz++) for (let dx = -1; dx <= S; dx++) {
+      if (dz === -1 + k || dz === S - k || k === 3) this.set(x0 + dx, h + 4 + k, z0 + dz, ROOF);
+      else if (dx === -1 || dx === S) this.set(x0 + dx, h + 4 + k, z0 + dz, PLANKS);
+    }
+    this.hut = { x0, z0, x1: x0 + S - 1, z1: z0 + S - 1, floor: h, door: { x: x0 + 3, z: z0 + S }, inside: { x: x0 + 3, z: z0 + 3 } };
+  }
+
+  isSolid(b) { return b !== AIR && b !== FLOWER_RED && b !== FLOWER_YELLOW && b !== LEAVES; }
+
+  // Hauteur du bloc sur lequel on peut se tenir, ou null (eau, tronc, mur, hors limites)
+  standHeight(x, z) {
+    x = Math.floor(x); z = Math.floor(z);
+    if (x < 1 || z < 1 || x >= this.size - 1 || z >= this.size - 1) return null;
+    const bh = this.bridges?.get(z * this.size + x);
+    if (bh !== undefined) return bh;
+    const h = this.surfaceHeight(x, z);
+    if (h < this.waterLevel) return null;
+    let y = h;
+    while (this.isSolid(this.get(x, y + 1, z))) { y++; if (y - h > 1) return null; }
+    if (this.isSolid(this.get(x, y + 2, z))) return null; // pas assez de place
+    return y;
+  }
+
+  isWater(x, z) { x = Math.floor(x); z = Math.floor(z); return this.inBounds(x, 0, z) && this.surfaceHeight(x, z) < this.waterLevel; }
+
+  // Recherche de chemin (BFS sur la grille, pas de 1 bloc max en hauteur)
+  findPath(sx, sz, tx, tz, maxNodes = 30000) {
+    sx = Math.floor(sx); sz = Math.floor(sz); tx = Math.floor(tx); tz = Math.floor(tz);
+    const n = this.size;
+    if (this.standHeight(tx, tz) === null || this.standHeight(sx, sz) === null) return null;
+    const prev = new Int32Array(n * n).fill(-1);
+    const start = sz * n + sx, goal = tz * n + tx;
+    const queue = new Int32Array(n * n);
+    let head = 0, tail = 0;
+    queue[tail++] = start; prev[start] = start;
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    while (head < tail && head < maxNodes) {
+      const cur = queue[head++];
+      if (cur === goal) break;
+      const cx = cur % n, cz = (cur / n) | 0, ch = this.standHeight(cx, cz);
+      for (const [dx, dz] of dirs) {
+        const nx = cx + dx, nz = cz + dz, ni = nz * n + nx;
+        if (prev[ni] !== -1) continue;
+        const nh = this.standHeight(nx, nz);
+        if (nh === null || Math.abs(nh - ch) > 1) continue;
+        prev[ni] = cur; queue[tail++] = ni;
+      }
+    }
+    if (prev[goal] === -1) return null;
+    const path = [];
+    for (let c = goal; c !== start; c = prev[c]) path.push({ x: (c % n) + 0.5, z: ((c / n) | 0) + 0.5 });
+    return path.reverse();
+  }
+
+  placeTree(x, y, z, rand) {
+    const trunk = 4 + Math.floor(rand() * 3);
+    for (let i = 0; i < trunk; i++) this.set(x, y + i, z, WOOD);
+    const cy = y + trunk, rad = 2 + (rand() < 0.4 ? 1 : 0);
+    for (let dy = -1; dy <= rad; dy++) for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) {
+      const d = Math.hypot(dx, dy * 1.2, dz);
+      if (d <= rad + 0.3 && rand() > 0.08 && this.get(x + dx, cy + dy, z + dz) === AIR) this.set(x + dx, cy + dy, z + dz, LEAVES);
+    }
+    this.trees.push({ x, z });
+  }
+
+  placeRock(x, y, z, rand) {
+    for (let i = 0; i < 4; i++) {
+      const dx = Math.floor(rand() * 2), dz = Math.floor(rand() * 2), dy = rand() < 0.3 ? 1 : 0;
+      this.set(x + dx, y + dy, z + dz, STONE);
+    }
+  }
+
+  isOpaque(b) { return b !== AIR && b !== FLOWER_RED && b !== FLOWER_YELLOW; }
+
+  // Conversion grille -> coordonnées de la scène
+  toScene(x, z) { return { x: x - this.size / 2, z: z - this.size / 2 }; }
+
+  buildMesh() {
+    const positions = [], normals = [], colors = [], indices = [];
+    const color = new THREE.Color();
+    const faces = [
+      { n: [1, 0, 0], v: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], shade: 0.82 },
+      { n: [-1, 0, 0], v: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]], shade: 0.82 },
+      { n: [0, 1, 0], v: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], shade: 1.0 },
+      { n: [0, -1, 0], v: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], shade: 0.6 },
+      { n: [0, 0, 1], v: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]], shade: 0.9 },
+      { n: [0, 0, -1], v: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], shade: 0.9 },
+    ];
+    const { size: n, height: H } = this;
+    const off = n / 2;
+    for (let y = 0; y < H; y++) for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+      const b = this.blocks[this.idx(x, y, z)];
+      if (b === AIR) continue;
+      const palette = COLORS[b];
+      const base = palette[Math.floor(hash2(x * 7 + y, z * 13 - y, 5) * palette.length)];
+      const isFlower = b === FLOWER_RED || b === FLOWER_YELLOW;
+      for (const f of faces) {
+        if (!isFlower && this.isOpaque(this.get(x + f.n[0], y + f.n[1], z + f.n[2]))) continue;
+        if (y === 0 && f.n[1] === -1) continue;
+        // Herbe : les côtés montrent la terre sous une fine bande verte
+        let c = base;
+        if (b === GRASS && f.n[1] === 0) c = COLORS[DIRT][0];
+        color.setHex(c).multiplyScalar(f.shade * (0.94 + hash2(x, z, y) * 0.08));
+        const vi = positions.length / 3;
+        for (const v of f.v) {
+          let px = v[0], py = v[1], pz = v[2];
+          if (isFlower) { px = 0.35 + px * 0.3; pz = 0.35 + pz * 0.3; py = py * 0.45; }
+          positions.push(x + px - off, y + py, z + pz - off);
+          normals.push(...f.n);
+          // Liseré vert en haut des côtés d'herbe
+          if (b === GRASS && f.n[1] === 0 && v[1] === 1) {
+            const g = new THREE.Color(base).multiplyScalar(f.shade);
+            colors.push(g.r, g.g, g.b);
+          } else colors.push(color.r, color.g, color.b);
+        }
+        indices.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(indices);
+    geo.computeBoundingSphere();
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  buildWater() {
+    const { size: n, waterLevel } = this;
+    const off = n / 2;
+    const positions = [], indices = [];
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+      if (this.surfaceHeight(x, z) >= waterLevel) continue;
+      const y = waterLevel + 0.8, vi = positions.length / 3;
+      positions.push(x - off, y, z + 1 - off, x + 1 - off, y, z + 1 - off, x + 1 - off, y, z - off, x - off, y, z - off);
+      indices.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshPhongMaterial({ color: 0x3aa6d9, transparent: true, opacity: 0.72, shininess: 90, specular: 0x99ccff });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+}
+
+// ===== models.js =====
+// Modèles voxel des créatures et PNJ, construits avec des pavés colorés.
+
+const box = new THREE.BoxGeometry(1, 1, 1);
+const mats = new Map();
+function mat(color) {
+  if (!mats.has(color)) mats.set(color, new THREE.MeshLambertMaterial({ color }));
+  return mats.get(color);
+}
+
+// part: [largeur, hauteur, profondeur, x, y, z, couleur] (y = bas de la pièce)
+function part(group, [w, h, d, x, y, z, color], pivot) {
+  const m = new THREE.Mesh(box, mat(color));
+  m.scale.set(w, h, d);
+  m.castShadow = true;
+  if (pivot) {
+    // Pivot en haut de la pièce (pour faire balancer jambes et bras)
+    const p = new THREE.Group();
+    p.position.set(x, y + h, z);
+    m.position.set(0, -h / 2, 0);
+    p.add(m);
+    group.add(p);
+    return p;
+  }
+  m.position.set(x, y + h / 2, z);
+  group.add(m);
+  return m;
+}
+
+function rabbitModel(color = 0xc8a27a) {
+  const g = new THREE.Group(), body = new THREE.Group();
+  g.add(body);
+  part(body, [0.36, 0.3, 0.5, 0, 0.05, 0, color]);
+  part(body, [0.28, 0.26, 0.28, 0, 0.25, 0.28, color]);
+  part(body, [0.07, 0.3, 0.05, -0.08, 0.5, 0.28, color]);
+  part(body, [0.07, 0.3, 0.05, 0.08, 0.5, 0.28, color]);
+  part(body, [0.05, 0.05, 0.02, -0.08, 0.34, 0.425, 0x222222]);
+  part(body, [0.05, 0.05, 0.02, 0.08, 0.34, 0.425, 0x222222]);
+  part(body, [0.12, 0.12, 0.1, 0, 0.16, -0.28, 0xf5f5f5]);
+  part(body, [0.1, 0.06, 0.18, -0.12, 0, 0.12, color]);
+  part(body, [0.1, 0.06, 0.18, 0.12, 0, 0.12, color]);
+  g.userData.body = body;
+  return g;
+}
+
+function sheepModel(wool = 0xf2f0ea) {
+  const g = new THREE.Group(), body = new THREE.Group();
+  g.add(body);
+  const legs = [];
+  for (const [x, z] of [[-0.25, 0.35], [0.25, 0.35], [-0.25, -0.35], [0.25, -0.35]]) legs.push(part(g, [0.16, 0.4, 0.16, x, 0, z, 0x3a3a3a], true));
+  part(body, [0.8, 0.6, 1.1, 0, 0.38, 0, wool]);
+  part(body, [0.4, 0.4, 0.38, 0, 0.62, 0.66, 0x3d3a38]);
+  part(body, [0.44, 0.12, 0.3, 0, 0.98, 0.6, wool]);
+  part(body, [0.06, 0.06, 0.02, -0.1, 0.84, 0.855, 0xffffff]);
+  part(body, [0.06, 0.06, 0.02, 0.1, 0.84, 0.855, 0xffffff]);
+  part(body, [0.14, 0.08, 0.2, -0.25, 0.86, 0.6, 0x3d3a38]);
+  part(body, [0.14, 0.08, 0.2, 0.25, 0.86, 0.6, 0x3d3a38]);
+  g.userData.body = body;
+  g.userData.legs = legs;
+  return g;
+}
+
+function humanModel({ skin = 0xe8b98f, shirt = 0x3e7cb1, pants = 0x4a3b2a, hair = 0x3b2716, hat = null, extra = null } = {}) {
+  const g = new THREE.Group(), body = new THREE.Group();
+  g.add(body);
+  const legL = part(body, [0.22, 0.75, 0.24, -0.13, 0, 0, pants], true);
+  const legR = part(body, [0.22, 0.75, 0.24, 0.13, 0, 0, pants], true);
+  part(body, [0.52, 0.65, 0.3, 0, 0.75, 0, shirt]);
+  const armL = part(body, [0.18, 0.62, 0.2, -0.36, 0.76, 0, shirt], true);
+  const armR = part(body, [0.18, 0.62, 0.2, 0.36, 0.76, 0, shirt], true);
+  part(armL, [0.16, 0.14, 0.18, 0, -0.68, 0, skin]);
+  part(armR, [0.16, 0.14, 0.18, 0, -0.68, 0, skin]);
+  part(body, [0.42, 0.42, 0.42, 0, 1.4, 0, skin]);
+  part(body, [0.44, 0.12, 0.44, 0, 1.76, 0, hair]);
+  part(body, [0.44, 0.3, 0.1, 0, 1.5, -0.18, hair]);
+  part(body, [0.07, 0.07, 0.02, -0.1, 1.6, 0.215, 0x1d1d1d]);
+  part(body, [0.07, 0.07, 0.02, 0.1, 1.6, 0.215, 0x1d1d1d]);
+  if (hat) {
+    part(body, [0.7, 0.06, 0.7, 0, 1.8, 0, hat]);
+    part(body, [0.44, 0.22, 0.44, 0, 1.86, 0, hat]);
+  }
+  if (extra) extra(body, { armL, armR, part: (spec, pivot) => part(body, spec, pivot), partOn: (grp, spec) => part(grp, spec) });
+  g.userData = { body, legL, legR, armL, armR };
+  return g;
+}
+
+function shepherdModel() {
+  return humanModel({
+    shirt: 0x7a5a3a, pants: 0x3d4a2e, hat: 0x8a6a3a, hair: 0x6b6b6b,
+    extra: (body, { armR, partOn }) => partOn(armR, [0.06, 1.9, 0.06, 0, -1.4, 0.14, 0x6b4a2b]),
+  });
+}
+
+function travelerModel() {
+  return humanModel({
+    shirt: 0x2f8f6a, pants: 0x5a4632, hair: 0xb5542a, skin: 0xd9a27a,
+    extra: (body, { part }) => {
+      part([0.4, 0.5, 0.22, 0, 0.85, -0.26, 0x8b6a43]);
+      part([0.44, 0.12, 0.24, 0, 1.35, -0.26, 0x5e4126]);
+    },
+  });
+}
+
+function firstModel() {
+  return humanModel({
+    shirt: 0xf1efe8, pants: 0x2b3f66, hair: 0x1f1a17, skin: 0xe2b48c,
+    extra: (body, { part }) => {
+      part([0.56, 0.08, 0.34, 0, 1.0, 0, 0xd9a520]); // ceinture dorée
+      part([0.5, 1.0, 0.06, 0, 0.45, -0.19, 0x3a63b8]); // cape
+    },
+  });
+}
+
+// Bulle de pensée au-dessus de First
+function thoughtBubble() {
+  const c = document.createElement('canvas');
+  c.width = 512; c.height = 160;
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false, fog: false }));
+  s.scale.set(3.6, 1.125, 1);
+  s.visible = false;
+  s.renderOrder = 10;
+  s.userData.setText = (text) => {
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.fillStyle = 'rgba(255,255,255,0.92)';
+    ctx.beginPath(); ctx.roundRect(4, 4, c.width - 8, c.height - 8, 24); ctx.fill();
+    ctx.fillStyle = '#1d2733'; ctx.font = 'italic 26px system-ui, sans-serif';
+    const words = text.split(/\s+/); const lines = []; let line = '';
+    for (const w of words) {
+      const t = line ? line + ' ' + w : w;
+      if (ctx.measureText(t).width > c.width - 44) { lines.push(line); line = w; } else line = t;
+    }
+    if (line) lines.push(line);
+    const shown = lines.slice(0, 4);
+    if (lines.length > 4) shown[3] = shown[3].replace(/.{0,3}$/, '…');
+    shown.forEach((l, i) => ctx.fillText(l, 22, 42 + i * 32));
+    tex.needsUpdate = true;
+  };
+  return s;
+}
+
+// Feu de camp : bûches, flammes et lumière
+function campfireModel() {
+  const g = new THREE.Group();
+  part(g, [0.8, 0.12, 0.16, 0, 0, 0, 0x5e4126]);
+  part(g, [0.16, 0.12, 0.8, 0, 0.08, 0, 0x5e4126]);
+  const flame = new THREE.Group();
+  const fm = (c) => new THREE.MeshBasicMaterial({ color: c });
+  for (const [s, y, c] of [[0.4, 0.15, 0xff6a1a], [0.28, 0.4, 0xffa52a], [0.16, 0.6, 0xffe27a]]) {
+    const m = new THREE.Mesh(box, fm(c));
+    m.scale.setScalar(s); m.position.y = y + s / 2;
+    flame.add(m);
+  }
+  g.add(flame);
+  const light = new THREE.PointLight(0xff9a3c, 0, 14, 1.6);
+  light.position.y = 0.8;
+  g.add(light);
+  g.userData = { flame, light };
+  return g;
+}
+
+// Étiquette de nom flottante
+function labelSprite(text) {
+  const c = document.createElement('canvas');
+  const ctx = c.getContext('2d');
+  ctx.font = 'bold 36px system-ui, sans-serif';
+  const w = Math.ceil(ctx.measureText(text).width) + 28;
+  c.width = w; c.height = 54;
+  ctx.font = 'bold 36px system-ui, sans-serif';
+  ctx.fillStyle = 'rgba(10,20,30,0.55)';
+  ctx.beginPath(); ctx.roundRect(0, 0, w, 54, 14); ctx.fill();
+  ctx.fillStyle = '#fff'; ctx.textBaseline = 'middle'; ctx.textAlign = 'center';
+  ctx.fillText(text, w / 2, 29);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthWrite: false, fog: false }));
+  s.scale.set(w / 54 * 0.45, 0.45, 1);
+  return s;
+}
+
+// Petit "z" au-dessus des dormeurs
+function sleepSprite() {
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  ctx.font = 'bold 44px system-ui'; ctx.fillStyle = '#dfe8ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillText('z', 32, 34);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, fog: false }));
+  s.scale.setScalar(0.4);
+  s.visible = false;
+  return s;
+}
+
+// ===== sky.js =====
+// Cycle jour/nuit : soleil, lune, étoiles, dégradé du ciel, brouillard et nuages voxel.
+
+const C = (h) => new THREE.Color(h);
+// Clés de couleur selon la hauteur du soleil (-1 nuit profonde, 1 midi)
+const SKY_KEYS = [
+  { e: -1.0, top: C(0x050818), bottom: C(0x0b1330) },
+  { e: -0.15, top: C(0x0b1433), bottom: C(0x1c2550) },
+  { e: 0.0, top: C(0x3a4f8c), bottom: C(0xf0905a) },
+  { e: 0.15, top: C(0x4f8fd8), bottom: C(0xf6c58f) },
+  { e: 0.4, top: C(0x3f8be0), bottom: C(0xbfe3ff) },
+  { e: 1.0, top: C(0x2f7fe0), bottom: C(0xbfe6ff) },
+];
+
+function sampleSky(e) {
+  for (let i = 0; i < SKY_KEYS.length - 1; i++) {
+    const a = SKY_KEYS[i], b = SKY_KEYS[i + 1];
+    if (e <= b.e) {
+      const t = THREE.MathUtils.clamp((e - a.e) / (b.e - a.e), 0, 1);
+      return { top: a.top.clone().lerp(b.top, t), bottom: a.bottom.clone().lerp(b.bottom, t) };
+    }
+  }
+  const last = SKY_KEYS[SKY_KEYS.length - 1];
+  return { top: last.top.clone(), bottom: last.bottom.clone() };
+}
+
+class DayNight {
+  constructor(scene, worldSize) {
+    this.scene = scene;
+    this.radius = worldSize * 1.1;
+    this.time = 0.3; // 0 = minuit, 0.25 = lever, 0.5 = midi, 0.75 = coucher
+    this.dayLength = 240; // secondes réelles pour une journée complète
+    this.speed = 1;
+    this.paused = false;
+    this.day = 0;
+
+    // Dôme du ciel en dégradé
+    this.skyUniforms = { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() } };
+    const skyMat = new THREE.ShaderMaterial({
+      uniforms: this.skyUniforms,
+      side: THREE.BackSide,
+      depthWrite: false,
+      fog: false,
+      vertexShader: `varying vec3 vPos; void main(){ vPos = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+      fragmentShader: `uniform vec3 top; uniform vec3 bottom; varying vec3 vPos;
+        void main(){ float h = clamp(vPos.y*1.4+0.15, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(h,0.8)), 1.0); }`,
+    });
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(worldSize * 3, 32, 16), skyMat);
+    this.sky.renderOrder = -1;
+    scene.add(this.sky);
+
+    // Étoiles
+    const rand = mulberry32(42);
+    const starPos = [];
+    for (let i = 0; i < 1500; i++) {
+      const u = rand() * 2 - 1, th = rand() * Math.PI * 2, r = worldSize * 2.8;
+      const s = Math.sqrt(1 - u * u);
+      if (u < -0.05) continue;
+      starPos.push(r * s * Math.cos(th), r * Math.abs(u), r * s * Math.sin(th));
+    }
+    const sg = new THREE.BufferGeometry();
+    sg.setAttribute('position', new THREE.Float32BufferAttribute(starPos, 3));
+    this.starMat = new THREE.PointsMaterial({ color: 0xffffff, size: 1.6, sizeAttenuation: false, transparent: true, fog: false, depthWrite: false });
+    this.stars = new THREE.Points(sg, this.starMat);
+    scene.add(this.stars);
+
+    // Soleil et lune en cubes, style voxel
+    this.sunMesh = new THREE.Mesh(new THREE.BoxGeometry(14, 14, 14), new THREE.MeshBasicMaterial({ color: 0xfff1a8, fog: false }));
+    this.moonMesh = new THREE.Mesh(new THREE.BoxGeometry(9, 9, 9), new THREE.MeshBasicMaterial({ color: 0xdfe8ff, fog: false }));
+    scene.add(this.sunMesh, this.moonMesh);
+
+    // Lumières
+    this.sun = new THREE.DirectionalLight(0xfff2d6, 2.2);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(2048, 2048);
+    const sc = this.sun.shadow.camera;
+    sc.left = sc.bottom = -worldSize * 0.6; sc.right = sc.top = worldSize * 0.6;
+    sc.near = 1; sc.far = worldSize * 3;
+    this.sun.shadow.bias = -0.0005;
+    this.sun.shadow.normalBias = 0.3;
+    this.moon = new THREE.DirectionalLight(0x8aa4ff, 0.35);
+    this.hemi = new THREE.HemisphereLight(0xbfe3ff, 0x4a6b2a, 0.9);
+    this.ambient = new THREE.AmbientLight(0x223355, 0.25);
+    scene.add(this.sun, this.sun.target, this.moon, this.hemi, this.ambient);
+
+    scene.fog = new THREE.Fog(0xbfe6ff, worldSize * 0.9, worldSize * 2.4);
+
+    // Nuages voxel qui dérivent
+    this.clouds = new THREE.Group();
+    const cloudMat = new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.9 });
+    const box = new THREE.BoxGeometry(1, 1, 1);
+    for (let i = 0; i < 18; i++) {
+      const g = new THREE.Group();
+      const parts = 3 + Math.floor(rand() * 4);
+      for (let p = 0; p < parts; p++) {
+        const m = new THREE.Mesh(box, cloudMat);
+        m.scale.set(8 + rand() * 10, 2 + rand() * 2, 6 + rand() * 8);
+        m.position.set((rand() - 0.5) * 14, rand() * 2, (rand() - 0.5) * 10);
+        g.add(m);
+      }
+      g.position.set((rand() - 0.5) * worldSize * 1.6, 55 + rand() * 15, (rand() - 0.5) * worldSize * 1.6);
+      this.clouds.add(g);
+    }
+    this.cloudMat = cloudMat;
+    this.worldSize = worldSize;
+    scene.add(this.clouds);
+  }
+
+  // Heure affichable HH:MM
+  clock() {
+    const mins = Math.floor(this.time * 24 * 60);
+    return `${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
+  }
+
+  // Heures de jeu écoulées depuis le début
+  hours() { return (this.day + this.time) * 24; }
+
+  isNight() { return Math.sin((this.time - 0.25) * Math.PI * 2) < -0.12; }
+
+  update(dt) {
+    if (!this.paused) {
+      const t = this.time + (dt * this.speed) / this.dayLength;
+      if (t >= 1) this.day++;
+      this.time = t % 1;
+    }
+    const angle = (this.time - 0.25) * Math.PI * 2; // 0 au lever
+    const elev = Math.sin(angle);
+    const dir = new THREE.Vector3(Math.cos(angle), Math.sin(angle), 0.35).normalize();
+    const R = this.radius;
+
+    this.sun.position.copy(dir).multiplyScalar(R);
+    this.sunMesh.position.copy(dir).multiplyScalar(R * 2.2);
+    this.moon.position.copy(dir).multiplyScalar(-R);
+    this.moonMesh.position.copy(dir).multiplyScalar(-R * 2.2);
+    this.sunMesh.rotation.set(angle, angle * 0.5, 0);
+    this.moonMesh.rotation.set(-angle, 0.4, 0);
+
+    const day = THREE.MathUtils.smoothstep(elev, -0.1, 0.25);
+    this.sun.intensity = 2.4 * day;
+    this.sun.castShadow = elev > 0.02;
+    this.moon.intensity = 0.4 * (1 - day);
+    this.hemi.intensity = 0.25 + 0.75 * day;
+    this.ambient.intensity = 0.25 + 0.1 * (1 - day);
+    // Teinte chaude au lever/coucher
+    const warm = 1 - THREE.MathUtils.smoothstep(Math.abs(elev), 0.0, 0.3);
+    this.sun.color.setRGB(1, 0.95 - 0.35 * warm, 0.85 - 0.5 * warm);
+    this.sunMesh.material.color.setRGB(1, 0.95 - 0.4 * warm, 0.65 - 0.4 * warm);
+
+    const { top, bottom } = sampleSky(elev);
+    this.skyUniforms.top.value.copy(top);
+    this.skyUniforms.bottom.value.copy(bottom);
+    this.scene.fog.color.copy(bottom);
+    this.starMat.opacity = 1 - THREE.MathUtils.smoothstep(elev, -0.2, 0.05);
+    this.stars.rotation.y = this.time * Math.PI * 2 * 0.2;
+    this.cloudMat.color.setScalar(0.35 + 0.65 * day).lerp(new THREE.Color(1, 0.7, 0.55), warm * 0.4 * day);
+
+    const half = this.worldSize * 0.8;
+    for (const c of this.clouds.children) {
+      c.position.x += dt * 1.5;
+      if (c.position.x > half) c.position.x = -half;
+    }
+  }
+}
+
+// ===== life.js =====
+// La vie du monde : animaux (lapins, moutons) et PNJ (berger, voyageuse).
+
+let nextId = 1;
+
+class Entity {
+  constructor(life, { kind, name, model, x, z, height = 1 }) {
+    this.life = life; this.world = life.world;
+    this.id = nextId++;
+    this.kind = kind; this.name = name;
+    this.model = model;
+    this.x = x; this.z = z;
+    this.y = (this.world.standHeight(x, z) ?? this.world.surfaceHeight(Math.floor(x), Math.floor(z))) + 1;
+    this.heading = Math.random() * Math.PI * 2;
+    this.height = height;
+    this.state = ''; this.stateTime = 0; this.timer = 0;
+    this.path = null; this.target = null;
+    this.moving = false; this.phase = Math.random() * 10;
+    this.log = [];
+    this.zzz = sleepSprite();
+    this.zzz.position.y = height + 0.3;
+    model.add(this.zzz);
+    model.traverse((o) => { o.userData.entity = this; });
+    life.group.add(model);
+  }
+
+  setState(state, detail = '') {
+    if (state === this.state && !detail) return;
+    this.state = state; this.stateTime = 0;
+    const entry = `${this.life.sky.clock()} ${state}${detail ? ' : ' + detail : ''}`;
+    this.log.push(entry);
+    if (this.log.length > 40) this.log.shift();
+  }
+
+  dist(o) { return Math.hypot(o.x - this.x, o.z - this.z); }
+
+  // Essaie d'avancer d'un pas ; refuse l'eau, les obstacles et les marches de plus d'un bloc
+  step(dx, dz, speed, dt) {
+    const len = Math.hypot(dx, dz);
+    if (len < 1e-6) return false;
+    const nx = this.x + (dx / len) * speed * dt, nz = this.z + (dz / len) * speed * dt;
+    const here = this.world.standHeight(this.x, this.z), there = this.world.standHeight(nx, nz);
+    this.heading = Math.atan2(dx, dz);
+    if (there === null || (here !== null && Math.abs(there - here) > 1)) return false;
+    this.x = nx; this.z = nz; this.moving = true;
+    return true;
+  }
+
+  // Avance vers un point ; renvoie 'arrivé', 'en route' ou 'bloqué'
+  moveTo(tx, tz, speed, dt) {
+    const dx = tx - this.x, dz = tz - this.z;
+    if (Math.hypot(dx, dz) < 0.2) return 'arrivé';
+    return this.step(dx, dz, speed, dt) ? 'en route' : 'bloqué';
+  }
+
+  lineClear(ax, az, bx, bz) {
+    const d = Math.hypot(bx - ax, bz - az), steps = Math.ceil(d / 0.3);
+    let prev = this.world.standHeight(ax, az);
+    for (let i = 1; i <= steps; i++) {
+      const h = this.world.standHeight(ax + (bx - ax) * i / steps, az + (bz - az) * i / steps);
+      if (h === null || prev === null || Math.abs(h - prev) > 1) return false;
+      prev = h;
+    }
+    return true;
+  }
+
+  goTo(tx, tz) {
+    const p = this.world.findPath(this.x, this.z, tx, tz);
+    this.path = p && p.length ? p : null;
+    return !!this.path;
+  }
+
+  // Suit le chemin calculé ; renvoie true une fois arrivé
+  followPath(speed, dt) {
+    if (!this.path) return true;
+    let k = 0;
+    while (this.path.length > 1 && k++ < 6 && this.lineClear(this.x, this.z, this.path[1].x, this.path[1].z)) this.path.shift();
+    const wp = this.path[0];
+    const r = this.moveTo(wp.x, wp.z, speed, dt);
+    if (r === 'arrivé' || (r === 'bloqué' && Math.hypot(wp.x - this.x, wp.z - this.z) < 0.6)) {
+      this.x = wp.x; this.z = wp.z;
+      this.path.shift();
+      if (!this.path.length) { this.path = null; return true; }
+    } else if (r === 'bloqué') {
+      this.x = wp.x; this.z = wp.z; // décroche d'un coin
+    }
+    return false;
+  }
+
+  sync(dt) {
+    const h = this.world.standHeight(this.x, this.z);
+    if (h !== null) this.y += (h + 1 - this.y) * Math.min(1, dt * 12);
+    const p = this.world.toScene(this.x, this.z);
+    this.model.position.set(p.x, this.y, p.z);
+    // rotation douce
+    let a = this.heading - this.model.rotation.y;
+    a = Math.atan2(Math.sin(a), Math.cos(a));
+    this.model.rotation.y += a * Math.min(1, dt * 8);
+    this.zzz.visible = this.state === 'dort';
+    if (this.zzz.visible) this.zzz.position.y = this.height + 0.3 + (this.stateTime * 0.4 % 0.5);
+  }
+
+  update(dt) { this.stateTime += dt; this.moving = false; }
+
+  randomNear(r, from = this) {
+    for (let i = 0; i < 12; i++) {
+      const x = from.x + (Math.random() * 2 - 1) * r, z = from.z + (Math.random() * 2 - 1) * r;
+      if (this.world.standHeight(x, z) !== null) return { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 };
+    }
+    return null;
+  }
+}
+
+class Rabbit extends Entity {
+  constructor(life, x, z, color) {
+    super(life, { kind: 'Lapin', name: 'Lapin', model: rabbitModel(color), x, z, height: 0.7 });
+    this.setState('broute');
+    this.timer = 1 + Math.random() * 4;
+  }
+
+  update(dt) {
+    super.update(dt);
+    const threat = this.life.nearestThreat(this, 6);
+    const body = this.model.userData.body;
+    if (threat && this.state !== 'fuit') this.setState('fuit', threat.name);
+    if (this.state === 'fuit') {
+      const t = threat || this.lastThreat;
+      if (threat) this.lastThreat = threat;
+      if (!t || this.dist(t) > 11) { this.setState(this.life.sky.isNight() ? 'dort' : 'broute'); this.timer = 2; }
+      else if (!this.step(this.x - t.x + (Math.random() - 0.5), this.z - t.z + (Math.random() - 0.5), 4.2, dt)) {
+        const a = Math.random() * Math.PI * 2; this.step(Math.cos(a), Math.sin(a), 4.2, dt);
+      }
+    } else if (this.life.sky.isNight()) {
+      if (this.state !== 'dort') this.setState('dort');
+    } else if (this.state === 'dort') {
+      this.setState('broute'); this.timer = 2;
+    } else if (this.state === 'broute') {
+      this.timer -= dt;
+      if (this.timer <= 0) { this.target = this.randomNear(6); if (this.target) this.setState('se promène'); else this.timer = 2; }
+    } else if (this.state === 'se promène') {
+      const r = this.moveTo(this.target.x, this.target.z, 1.8, dt);
+      if (r !== 'en route' || this.stateTime > 8) { this.setState('broute'); this.timer = 2 + Math.random() * 5; }
+    }
+    // Animation : bonds quand il bouge, oreilles basses quand il dort
+    if (this.moving) this.phase += dt * (this.state === 'fuit' ? 16 : 11);
+    body.position.y = this.moving ? Math.abs(Math.sin(this.phase)) * 0.25 : 0;
+    body.scale.y += ((this.state === 'dort' ? 0.75 : 1) - body.scale.y) * Math.min(1, dt * 4);
+    body.rotation.x = this.state === 'broute' ? Math.sin(this.stateTime * 6) * 0.05 + 0.1 : 0;
+    this.sync(dt);
+  }
+}
+
+class Sheep extends Entity {
+  constructor(life, x, z, herd, wool) {
+    super(life, { kind: 'Mouton', name: 'Mouton', model: sheepModel(wool), x, z, height: 1.1 });
+    this.herd = herd;
+    this.setState('broute');
+    this.timer = Math.random() * 6;
+  }
+
+  update(dt) {
+    super.update(dt);
+    const herd = this.life.herds[this.herd];
+    const leader = herd.leader && herd.leader.state === 'mène le troupeau' ? herd.leader : null;
+    const center = this.life.herdCenter(this.herd);
+    const night = this.life.sky.isNight();
+    const anchor = leader || center;
+    const far = this.dist(anchor) > (leader ? 5 : 8);
+
+    if (night && !far && !this.target) {
+      if (this.state !== 'dort') this.setState('dort');
+    } else if (this.state === 'dort' && !night) {
+      this.setState('broute'); this.timer = 3;
+    } else if (far && this.state !== 'suit') {
+      this.setState('suit', leader ? leader.name : 'le troupeau');
+    }
+
+    if (this.state === 'suit') {
+      const speed = leader ? 2.3 : 1.6;
+      if (this.dist(anchor) < 3) { this.path = null; this.setState('broute'); this.timer = 1 + Math.random() * 3; }
+      else if (this.path) {
+        // Recalcule le chemin de temps en temps, la cible bouge
+        if ((this.repath = (this.repath || 0) - dt) <= 0) { this.repath = 3; this.goTo(anchor.x, anchor.z); }
+        this.followPath(speed, dt);
+      } else if (this.moveTo(anchor.x + Math.sin(this.id) * 1.5, anchor.z + Math.cos(this.id) * 1.5, speed, dt) === 'bloqué') {
+        // Obstacle (mur, rivière) : on passe à la recherche de chemin
+        if (!this.goTo(anchor.x, anchor.z)) { this.setState('broute'); this.timer = 3; }
+        this.repath = 3;
+      }
+    } else if (this.state === 'broute') {
+      this.timer -= dt;
+      if (this.timer <= 0) { this.target = this.randomNear(4, anchor); if (this.target) this.setState('marche'); else this.timer = 2; }
+    } else if (this.state === 'marche') {
+      const r = this.moveTo(this.target.x, this.target.z, 0.9, dt);
+      if (r !== 'en route' || this.stateTime > 10) { this.target = null; this.setState('broute'); this.timer = 3 + Math.random() * 8; }
+    }
+
+    // Séparation : évite de se superposer aux autres moutons
+    for (const o of herd.members) if (o !== this) {
+      const d = this.dist(o);
+      if (d < 1.1 && d > 0.01) this.step(this.x - o.x, this.z - o.z, 0.6, dt);
+    }
+
+    const u = this.model.userData;
+    if (this.moving) this.phase += dt * 9;
+    const swing = this.moving ? Math.sin(this.phase) * 0.5 : 0;
+    u.legs.forEach((l, i) => { l.rotation.x = i % 3 === 0 ? swing : -swing; l.visible = this.state !== 'dort'; });
+    const lie = this.state === 'dort' ? -0.32 : 0;
+    u.body.position.y += (lie - u.body.position.y) * Math.min(1, dt * 3);
+    u.body.rotation.x = this.state === 'broute' ? 0.12 + Math.sin(this.stateTime * 3) * 0.04 : 0;
+    this.sync(dt);
+  }
+}
+
+class Human extends Entity {
+  constructor(life, opts) {
+    super(life, { ...opts, height: 2 });
+    this.label = labelSprite(opts.name);
+    this.label.position.y = 2.5;
+    this.model.add(this.label);
+  }
+  // Quand quelqu'un lui parle, le PNJ s'arrête et se tourne vers lui
+  chatting(dt) {
+    if (!(this.talkTimer > 0)) return false;
+    this.talkTimer -= dt;
+    if (this.talkWith) this.heading = Math.atan2(this.talkWith.x - this.x, this.talkWith.z - this.z);
+    this.animate(dt);
+    return true;
+  }
+  animate(dt) {
+    const u = this.model.userData;
+    if (this.moving) this.phase += dt * 7;
+    const s = this.moving ? Math.sin(this.phase) * 0.6 : 0;
+    u.legL.rotation.x = s; u.legR.rotation.x = -s;
+    u.armL.rotation.x = -s * 0.8; u.armR.rotation.x = s * 0.8;
+    const sitting = this.state === 'campe' || this.state === 'dort';
+    u.body.position.y += ((sitting ? -0.6 : 0) - u.body.position.y) * Math.min(1, dt * 4);
+    if (sitting) { u.legL.rotation.x = u.legR.rotation.x = -1.4; }
+    this.sync(dt);
+  }
+}
+
+// Berger : mène son troupeau au pâturage le jour, rentre à la cabane la nuit
+class Shepherd extends Human {
+  constructor(life, x, z) {
+    super(life, { kind: 'PNJ', name: 'Aldo le berger', model: shepherdModel(), x, z });
+    this.herd = 0;
+    this.setState('surveille');
+    this.timer = 5;
+  }
+  update(dt) {
+    super.update(dt);
+    if (this.chatting(dt)) return;
+    const hut = this.world.hut, t = this.life.sky.time;
+    const evening = t > 0.76 || t < 0.27;
+    if (evening && !['rentre à la cabane', 'dort'].includes(this.state)) {
+      if (this.goTo(hut.inside.x + 0.5, hut.inside.z + 0.5)) this.setState('rentre à la cabane');
+    }
+    if (!evening && this.state === 'dort') { this.setState('rejoint le troupeau'); this.path = null; }
+
+    switch (this.state) {
+      case 'rentre à la cabane':
+        if (this.followPath(2.2, dt)) this.setState('dort');
+        break;
+      case 'rejoint le troupeau': {
+        const c = this.life.herdCenter(this.herd);
+        if (!this.path && !this.goTo(c.x, c.z)) { this.setState('surveille'); this.timer = 4; break; }
+        if (this.followPath(2.2, dt) || this.dist(c) < 3) { this.path = null; this.pickPasture(); }
+        break;
+      }
+      case 'mène le troupeau':
+      {
+        const c = this.life.herdCenter(this.herd);
+        // Attend le troupeau s'il est trop loin, mais pas indéfiniment
+        if (this.dist(c) > 8 && this.stateTime < 25) { this.heading = Math.atan2(c.x - this.x, c.z - this.z); break; }
+        if (this.followPath(1.5, dt)) { this.setState('surveille'); this.timer = 20 + Math.random() * 25; }
+        break;
+      }
+      case 'surveille':
+        this.timer -= dt;
+        this.heading += Math.sin(this.stateTime * 0.7) * dt * 0.6;
+        if (this.timer <= 0) this.pickPasture();
+        break;
+    }
+    this.animate(dt);
+  }
+  pickPasture() {
+    const hut = this.world.hut;
+    for (let i = 0; i < 20; i++) {
+      const p = this.randomNear(28, { x: hut.inside.x, z: hut.inside.z });
+      if (p && this.world.standHeight(p.x, p.z) < 18 && this.goTo(p.x, p.z)) { this.setState('mène le troupeau', 'vers un pâturage'); return; }
+    }
+    this.setState('surveille'); this.timer = 10;
+  }
+}
+
+// Voyageuse : explore les lieux marquants le jour, campe la nuit autour d'un feu
+class Traveler extends Human {
+  constructor(life, x, z) {
+    super(life, { kind: 'PNJ', name: 'Mira la voyageuse', model: travelerModel(), x, z });
+    this.fire = campfireModel();
+    this.fire.visible = false;
+    life.group.add(this.fire);
+    this.setState('observe', 'les environs');
+    this.timer = 4;
+  }
+  update(dt) {
+    super.update(dt);
+    if (this.chatting(dt)) return;
+    const night = this.life.sky.isNight();
+    if (night && !['campe', 'dort'].includes(this.state)) {
+      this.path = null;
+      this.setState('campe', 'allume un feu');
+      const f = this.world.toScene(this.x + Math.sin(this.heading) * 1.2, this.z + Math.cos(this.heading) * 1.2);
+      this.fire.position.set(f.x, this.y, f.z);
+      this.fire.visible = true;
+    }
+    if (!night && ['campe', 'dort'].includes(this.state)) {
+      this.fire.visible = false;
+      this.setState('observe', 'le lever du jour'); this.timer = 5;
+    }
+    switch (this.state) {
+      case 'campe':
+        if (this.stateTime > 25) this.setState('dort');
+        break;
+      case 'voyage':
+        if (this.followPath(2.0, dt)) { this.setState('observe', this.dest.name); this.timer = 8 + Math.random() * 10; }
+        break;
+      case 'observe':
+        this.timer -= dt;
+        this.heading += dt * 0.4;
+        if (this.timer <= 0) this.pickDestination();
+        break;
+    }
+    if (this.fire.visible) {
+      const fl = this.fire.userData.flame, k = 1 + Math.sin(performance.now() / 90) * 0.12;
+      fl.scale.set(k, 1 / k, k);
+      this.fire.userData.light.intensity = (this.state === 'dort' ? 6 : 10) * k;
+    }
+    this.animate(dt);
+  }
+  pickDestination() {
+    const pois = this.life.pois.filter((p) => Math.hypot(p.x - this.x, p.z - this.z) > 10);
+    for (let i = 0; i < 6; i++) {
+      const p = pois[Math.floor(Math.random() * pois.length)];
+      if (p && this.goTo(p.x, p.z)) { this.dest = p; this.setState('voyage', `vers ${p.name}`); return; }
+    }
+    this.setState('observe', 'les environs'); this.timer = 5;
+  }
+}
+
+class Life {
+  constructor(world, sky, scene, seed = 1) {
+    this.world = world; this.sky = sky;
+    this.group = new THREE.Group();
+    scene.add(this.group);
+    this.entities = [];
+    this.herds = [];
+    const rand = mulberry32(seed * 17 + 3);
+    this.rand = rand;
+    this.pois = this.findPOIs(rand);
+
+    const hut = world.hut;
+    // Troupeau du berger près de la cabane, troupeau sauvage ailleurs
+    this.addHerd(hut.door.x, hut.door.z + 4, 10, null);
+    const wild = this.randomSpot(rand, (x, z) => Math.hypot(x - hut.door.x, z - hut.door.z) > 45);
+    this.addHerd(wild.x, wild.z, 7, null);
+    for (let i = 0; i < 24; i++) {
+      const p = this.randomSpot(rand);
+      const colors = [0xc8a27a, 0xa58463, 0xe9e2d6, 0x8a7a6a];
+      this.entities.push(new Rabbit(this, p.x, p.z, colors[i % colors.length]));
+    }
+    const shepherd = new Shepherd(this, hut.door.x + 0.5, hut.door.z + 1.5);
+    this.herds[0].leader = shepherd;
+    this.entities.push(shepherd);
+    const start = this.pois.find((p) => p.name === 'le lac') || this.pois[0];
+    this.entities.push(new Traveler(this, start.x, start.z));
+  }
+
+  randomSpot(rand, filter = () => true) {
+    const n = this.world.size;
+    for (let i = 0; i < 500; i++) {
+      const x = 8 + rand() * (n - 16), z = 8 + rand() * (n - 16);
+      const h = this.world.standHeight(x, z);
+      if (h !== null && h < 20 && filter(x, z)) return { x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 };
+    }
+    return { x: n / 2, z: n / 2 };
+  }
+
+  addHerd(cx, cz, count, leader) {
+    const herd = { members: [], leader };
+    const id = this.herds.length;
+    this.herds.push(herd);
+    const wools = [0xf2f0ea, 0xf2f0ea, 0xe8e2d4, 0x5a5048];
+    for (let i = 0; i < count; i++) {
+      let p = null;
+      for (let k = 0; k < 30 && !p; k++) {
+        const x = cx + (this.rand() - 0.5) * 8, z = cz + (this.rand() - 0.5) * 8;
+        if (this.world.standHeight(x, z) !== null) p = { x, z };
+      }
+      p = p || this.randomSpot(this.rand);
+      const s = new Sheep(this, p.x, p.z, id, wools[i % wools.length]);
+      herd.members.push(s);
+      this.entities.push(s);
+    }
+  }
+
+  herdCenter(id) {
+    const m = this.herds[id].members;
+    let x = 0, z = 0;
+    for (const s of m) { x += s.x; z += s.z; }
+    return { x: x / m.length, z: z / m.length };
+  }
+
+  // Lieux marquants que les PNJ (et plus tard First) peuvent visiter
+  findPOIs(rand) {
+    const w = this.world, n = w.size, pois = [];
+    const shore = (x, z) => w.standHeight(x, z) !== null && [[1, 0], [-1, 0], [0, 1], [0, -1]].some(([a, b]) => w.isWater(x + a, z + b));
+    let lake = null, river = null, best = -1;
+    const lx = n * 0.68, lz = n * 0.34;
+    for (let z = 4; z < n - 4; z++) for (let x = 4; x < n - 4; x++) {
+      if (!shore(x, z)) continue;
+      const d = Math.hypot(x - lx, z - lz);
+      if (d < 20 && (!lake || d < lake.d)) lake = { x: x + 0.5, z: z + 0.5, d };
+      if (d > 40 && rand() < 0.01) river = { x: x + 0.5, z: z + 0.5 };
+    }
+    if (lake) pois.push({ name: 'le lac', x: lake.x, z: lake.z });
+    if (river) pois.push({ name: 'la rivière', x: river.x, z: river.z });
+    for (let i = 0; i < 400; i++) {
+      const x = 10 + Math.floor(rand() * (n - 20)), z = 10 + Math.floor(rand() * (n - 20));
+      const h = w.standHeight(x, z);
+      if (h !== null && h > best && h < 22) best = h, pois.hill = { name: 'la colline', x: x + 0.5, z: z + 0.5 };
+    }
+    if (pois.hill) pois.push(pois.hill);
+    if (w.hut) pois.push({ name: 'la cabane du berger', x: w.hut.door.x + 0.5, z: w.hut.door.z + 2.5 });
+    for (let i = 0; i < 4; i++) {
+      const x = 12 + rand() * (n - 24), z = 12 + rand() * (n - 24);
+      if (w.standHeight(x, z) !== null) pois.push({ name: 'un coin de prairie', x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 });
+    }
+    return pois;
+  }
+
+  nearestThreat(e, radius) {
+    let best = null, bd = radius;
+    for (const o of this.entities) {
+      if (o.kind !== 'PNJ' && o.kind !== 'Joueur IA') continue;
+      const d = e.dist(o);
+      if (d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+
+  add(e) { this.entities.push(e); return e; }
+
+  // Fleurs mangées : elles repoussent au bout d'une journée
+  markEaten(x, z) { (this.eaten ||= new Map()).set(`${x},${z}`, this.sky.hours()); }
+  isEaten(x, z) { const t = this.eaten?.get(`${x},${z}`); return t !== undefined && this.sky.hours() - t < 24; }
+
+  update(dt) { for (const e of this.entities) e.update(dt); }
+
+  counts() {
+    const c = {};
+    for (const e of this.entities) c[e.kind] = (c[e.kind] || 0) + 1;
+    return c;
+  }
+}
+
+// ===== first.js =====
+// First : le joueur IA. Ce fichier gère son corps, sa perception et l'exécution de ses actions.
+// Les décisions viennent de brain.js (Claude).
+
+// Ce que produit chaque aliment. First ne le sait pas : il doit goûter pour l'apprendre.
+const FOOD = {
+  'fleur rouge': { faim: -0.35, plaisir: 0.35, text: 'Les pétales rouges sont sucrés et nourrissants. Ton ventre se calme.' },
+  'fleur jaune': { faim: -0.05, malaise: 0.45, plaisir: -0.6, text: 'Amer ! Ton ventre se tord, tu te sens nauséeux.' },
+  'feuilles': { faim: -0.14, plaisir: 0, text: 'Les feuilles sont coriaces, mais elles calment un peu ta faim.' },
+  'herbe': { faim: -0.03, plaisir: -0.15, text: 'L\'herbe est fade et filandreuse. Ça ne nourrit presque pas.' },
+};
+
+// Le nord est vers -z
+const DIRS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
+const DIR_VEC = DIRS.map((_, i) => { const a = (i * Math.PI) / 4; return [Math.sin(a), -Math.cos(a)]; });
+function dirName(dx, dz) {
+  const a = Math.atan2(dx, -dz);
+  return DIRS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];
+}
+const DIRECTIONS = DIRS;
+const vowel = (d) => d === 'est' || d === 'ouest';
+const au = (d) => (vowel(d) ? `à l'${d}` : `au ${d}`);
+const versLe = (d) => (vowel(d) ? `vers l'${d}` : `vers le ${d}`);
+
+// Comment First perçoit les autres avant de connaître leur nom
+const APPEARANCE = {
+  'Aldo le berger': 'un humain au chapeau de paille, avec un bâton',
+  'Mira la voyageuse': 'une humaine aux cheveux roux, avec un sac à dos',
+};
+
+class First extends Human {
+  constructor(life, x, z) {
+    super(life, { kind: 'Joueur IA', name: 'First', model: firstModel(), x, z });
+    const n = this.world.size;
+    this.seen = new Uint8Array(n * n);
+    this.seenCount = 0;
+    this.known = new Map();      // lieux découverts
+    this.met = new Set();        // noms des êtres rencontrés
+    this.notes = [];             // notes que First choisit de garder
+    this.history = [];           // actions récentes et leurs résultats
+    this.action = null;
+    this.pendingResult = 'Tu viens d\'apparaître dans ce monde. Tu ne sais rien de lui.';
+    this.bubble = thoughtBubble();
+    this.bubble.position.y = 3.4;
+    this.model.add(this.bubble);
+    this.bubbleTimer = 0;
+    this.seenTick = 0;
+    this.setState('attend son réveil');
+    this.markSeen();
+  }
+
+  // ---------- Mémoire durable (sauvegardée dans le navigateur) ----------
+  save() {
+    const data = {
+      x: this.x, z: this.z, notes: this.notes, history: this.history, met: [...this.met],
+      known: [...this.known.keys()], log: this.log.slice(-40), pendingResult: this.pendingResult,
+      seen: btoa(String.fromCharCode(...this.compressSeen())),
+      mind: this.mind?.serialize?.(),
+    };
+    localStorage.setItem('vw-first-' + this.world.seed, JSON.stringify(data));
+  }
+  compressSeen() {
+    const out = new Uint8Array(Math.ceil(this.seen.length / 8));
+    for (let i = 0; i < this.seen.length; i++) if (this.seen[i]) out[i >> 3] |= 1 << (i & 7);
+    return out;
+  }
+  load() {
+    const raw = localStorage.getItem('vw-first-' + this.world.seed);
+    if (!raw) return false;
+    try {
+      const d = JSON.parse(raw);
+      if (this.world.standHeight(d.x, d.z) !== null) { this.x = d.x; this.z = d.z; }
+      this.notes = d.notes || []; this.history = d.history || []; this.met = new Set(d.met || []);
+      for (const name of d.known || []) { const p = this.life.pois.find((q) => q.name === name); if (p) this.known.set(name, p); }
+      this.log = d.log || []; this.pendingResult = d.pendingResult || this.pendingResult;
+      this.savedMind = d.mind || null;
+      const bits = Uint8Array.from(atob(d.seen || ''), (c) => c.charCodeAt(0));
+      this.seenCount = 0;
+      for (let i = 0; i < this.seen.length; i++) { this.seen[i] = (bits[i >> 3] >> (i & 7)) & 1; this.seenCount += this.seen[i]; }
+      return true;
+    } catch { return false; }
+  }
+  forget() { localStorage.removeItem('vw-first-' + this.world.seed); }
+
+  // ---------- Perception ----------
+  markSeen(r = 10) {
+    const n = this.world.size, cx = Math.floor(this.x), cz = Math.floor(this.z);
+    for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+      if (dx * dx + dz * dz > r * r) continue;
+      const x = cx + dx, z = cz + dz;
+      if (x < 0 || z < 0 || x >= n || z >= n) continue;
+      const i = z * n + x;
+      if (!this.seen[i]) { this.seen[i] = 1; this.seenCount++; }
+    }
+  }
+  exploration() { return (100 * this.seenCount) / (this.world.size * this.world.size); }
+
+  discover() {
+    const found = [];
+    for (const p of this.life.pois) {
+      if (this.known.has(p.name)) continue;
+      if (Math.hypot(p.x - this.x, p.z - this.z) < 11) { this.known.set(p.name, p); found.push(p.name); }
+    }
+    if (found.length) {
+      const msg = `Découverte : ${found.join(', ')}.`;
+      this.setState(this.state, msg);
+      this.discoveries = (this.discoveries || []).concat(found);
+    }
+  }
+
+  // Ce qui se trouve à un endroit, en mots
+  describeCell(x, z) {
+    const w = this.world;
+    x = Math.floor(x); z = Math.floor(z);
+    if (x < 1 || z < 1 || x >= w.size - 1 || z >= w.size - 1) return 'la limite du monde';
+    if (w.isWater(x, z)) return 'de l\'eau';
+    const h = w.surfaceHeight(x, z), top = w.get(x, h, z);
+    for (let y = h + 1; y < h + 9; y++) {
+      const b = w.get(x, y, z);
+      if (b === WOOD || b === LEAVES) return 'des arbres';
+      if (b === PLANKS || b === ROOF) return 'une construction en bois';
+    }
+    if (top === SNOW) return 'de la neige sur des sommets';
+    if (top === STONE) return h > 18 ? 'des falaises de roche' : 'des rochers';
+    if (top === SAND) return 'du sable';
+    if (top === PLANKS) return 'un plancher de bois';
+    return 'de l\'herbe';
+  }
+
+  perceive(radius = 16) {
+    const w = this.world, sky = this.life.sky;
+    const myH = w.standHeight(this.x, this.z) ?? w.surfaceHeight(Math.floor(this.x), Math.floor(this.z));
+    const lines = [];
+    const night = sky.isNight();
+    lines.push(`Heure : ${sky.clock()} (${night ? 'nuit, il fait sombre' : 'jour'}).`);
+    lines.push(`Ta position : x=${Math.floor(this.x)}, z=${Math.floor(this.z)} (le monde fait ${w.size}×${w.size}). Altitude : ${myH}.`);
+    lines.push(`Sous tes pieds : ${this.describeCell(this.x, this.z)}.`);
+    // Paysage dans 8 directions
+    const near = radius * 0.4, far = radius;
+    const view = DIRS.map((d, i) => {
+      const [vx, vz] = DIR_VEC[i];
+      const a = this.describeCell(this.x + vx * near, this.z + vz * near);
+      const b = this.describeCell(this.x + vx * far, this.z + vz * far);
+      const hb = w.standHeight(this.x + vx * far, this.z + vz * far);
+      const slope = hb === null ? '' : hb > myH + 2 ? ', le terrain monte' : hb < myH - 2 ? ', le terrain descend' : '';
+      return `- ${d} : ${a}${a !== b ? ` puis ${b}` : ''}${slope}`;
+    });
+    lines.push(`Ce que tu vois autour de toi (jusqu'à ${radius} blocs) :`, ...view);
+    // Êtres visibles
+    const seeR = night ? radius * 0.6 : radius * 1.3;
+    const beings = this.life.entities
+      .filter((e) => e !== this && this.dist(e) < seeR)
+      .sort((a, b) => this.dist(a) - this.dist(b))
+      .slice(0, 10)
+      .map((e) => {
+        const d = Math.round(this.dist(e));
+        let who;
+        if (e.kind === 'Lapin') who = 'un lapin';
+        else if (e.kind === 'Mouton') who = 'un mouton';
+        else who = this.met.has(e.name) ? e.name : APPEARANCE[e.name] || 'un être inconnu';
+        const act = { 'dort': 'dort', 'fuit': 's\'enfuit', 'broute': 'broute', 'se promène': 'sautille', 'marche': 'marche', 'suit': 'suit son groupe' }[e.state]
+          || (e.kind === 'PNJ' ? (e.state === 'dort' ? 'dort' : e.state === 'campe' ? 'est assise près d\'un feu' : e.moving ? 'marche' : 'se tient là') : e.state);
+        return `- #${e.id} ${who}, à ${d} blocs ${au(dirName(e.x - this.x, e.z - this.z))}, ${act}`;
+      });
+    lines.push(beings.length ? 'Êtres visibles :' : 'Aucun être visible.', ...beings);
+    // Lieux connus
+    const known = [...this.known.values()].map((p) => `- ${p.name} : ${Math.round(Math.hypot(p.x - this.x, p.z - this.z))} blocs ${au(dirName(p.x - this.x, p.z - this.z))}`);
+    lines.push(known.length ? 'Lieux que tu connais :' : 'Tu ne connais encore aucun lieu nommé.', ...known);
+    lines.push(`Part du monde que tu as vue : ${this.exploration().toFixed(1)} %.`);
+    return lines.join('\n');
+  }
+
+  // ---------- Actions ----------
+  finish(result, effect = {}) {
+    const a = this.action;
+    this.history.push({ time: this.life.sky.clock(), action: a?.label || '', result });
+    if (this.history.length > 12) this.history.shift();
+    this.pendingResult = result;
+    this.action = null;
+    if (this.state !== 'dort' || a?.name === 'dormir') this.setState('attend', '');
+    if (this.onFinish) this.onFinish(a, result, effect);
+  }
+
+  // ---------- Ressources autour de First ----------
+  // Cherche la plus proche case utile : 'eau' (bord de l'eau), 'fleur rouge', 'fleur jaune', 'feuilles' (arbre)
+  findNearby(kind, radius = 18) {
+    const w = this.world, cx = Math.floor(this.x), cz = Math.floor(this.z);
+    let best = null, bd = Infinity;
+    for (let dz = -radius; dz <= radius; dz++) for (let dx = -radius; dx <= radius; dx++) {
+      const d = Math.hypot(dx, dz);
+      if (d >= bd || d > radius) continue;
+      const x = cx + dx, z = cz + dz;
+      if (x < 2 || z < 2 || x >= w.size - 2 || z >= w.size - 2) continue;
+      let ok = false, sx = x, sz = z;
+      if (kind === 'eau') {
+        ok = w.standHeight(x, z) !== null && (w.isWater(x + 1, z) || w.isWater(x - 1, z) || w.isWater(x, z + 1) || w.isWater(x, z - 1));
+      } else if (kind === 'fleur rouge' || kind === 'fleur jaune') {
+        const h = w.surfaceHeight(x, z), b = w.get(x, h + 1, z);
+        ok = b === (kind === 'fleur rouge' ? FLOWER_RED : FLOWER_YELLOW) && !this.life.isEaten(x, z) && w.standHeight(x, z) !== null;
+      } else if (kind === 'feuilles') {
+        const h = w.surfaceHeight(x, z);
+        if (w.get(x, h + 1, z) === WOOD) {
+          for (const [ox, oz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) if (w.standHeight(x + ox, z + oz) !== null) { ok = true; sx = x + ox; sz = z + oz; break; }
+        }
+      }
+      if (ok) { bd = d; best = { x: sx + 0.5, z: sz + 0.5, cell: { x, z }, dist: d }; }
+    }
+    return best;
+  }
+
+  onGrass() { const w = this.world, x = Math.floor(this.x), z = Math.floor(this.z); return w.get(x, w.surfaceHeight(x, z), z) === GRASS; }
+
+  findBeing(id) { return this.life.entities.find((e) => e.id === id && e !== this); }
+  beingName(e) {
+    if (e.kind === 'Lapin') return 'le lapin';
+    if (e.kind === 'Mouton') return 'le mouton';
+    return this.met.has(e.name) ? e.name : (APPEARANCE[e.name] || 'l\'inconnu').replace(/^un(e)? /, (m, f) => (f ? 'l\'' : 'l\''));
+  }
+
+  // Lance une action décidée par le cerveau. Renvoie un texte d'erreur si l'action est impossible.
+  start(name, input) {
+    const label = `${name} ${JSON.stringify(input)}`;
+    const a = { name, input, t: 0, label };
+    this.action = a; // l'action en cours (remise à zéro si elle échoue tout de suite)
+    switch (name) {
+      case 'marcher': {
+        const i = DIRS.indexOf(input.direction);
+        if (i < 0) return this.finish(`Direction inconnue : ${input.direction}.`), null;
+        const dist = Math.max(1, Math.min(30, input.distance | 0));
+        let tx = this.x + DIR_VEC[i][0] * dist, tz = this.z + DIR_VEC[i][1] * dist;
+        // Cherche le point accessible le plus proche de la destination
+        let ok = false;
+        for (let k = 0; k < 8 && !ok; k++) {
+          ok = this.goTo(tx, tz);
+          if (!ok) { tx -= DIR_VEC[i][0] * (dist / 8); tz -= DIR_VEC[i][1] * (dist / 8); }
+        }
+        if (!ok) return this.finish(`Impossible d'aller ${versLe(input.direction)} : le passage est bloqué (eau, falaise ou obstacle).`), null;
+        this.setState('marche', versLe(input.direction));
+        break;
+      }
+      case 'aller_vers_lieu': {
+        const p = this.known.get(input.lieu);
+        if (!p) return this.finish(`Tu ne connais aucun lieu nommé « ${input.lieu} ».`), null;
+        if (!this.goTo(p.x, p.z)) return this.finish(`Tu ne trouves pas de chemin vers ${p.name}.`), null;
+        a.place = p;
+        this.setState('marche', `vers ${p.name}`);
+        break;
+      }
+      case 's_approcher': case 'parler': case 'caresser': {
+        const e = this.findBeing(input.cible);
+        if (!e || this.dist(e) > 40) return this.finish(`Tu ne vois pas d'être #${input.cible} près de toi.`), null;
+        a.target = e;
+        this.setState(name === 'parler' ? 'va parler' : name === 'caresser' ? 'va caresser' : 's\'approche', this.beingName(e));
+        break;
+      }
+      case 'observer': this.setState('observe', 'les alentours'); break;
+      case 'attendre': a.duration = Math.max(2, Math.min(60, input.secondes | 0)); this.setState('attend', `${a.duration} s`); break;
+      case 'dormir':
+        if (!this.life.sky.isNight()) return this.finish('Il fait jour, tu n\'as pas sommeil.'), null;
+        this.setState('dort'); break;
+      case 'boire': case 'manger': {
+        a.food = input.aliment;
+        if (name === 'manger' && !FOOD[a.food]) return this.finish(`Tu ne sais pas manger « ${a.food} ».`), null;
+        a.cell = input.cell;
+        if (input.x !== undefined && Math.hypot(input.x - this.x, input.z - this.z) > 0.8 && !this.goTo(input.x, input.z)) return this.finish('Tu ne trouves pas de chemin pour y aller.'), null;
+        this.setState(name === 'boire' ? 'va boire' : 'va manger', name === 'manger' ? a.food : '');
+        break;
+      }
+      case 'suivre': {
+        const e = this.findBeing(input.cible);
+        if (!e) return this.finish('Tu ne vois plus cet être.'), null;
+        a.target = e; a.duration = Math.max(10, Math.min(60, input.secondes || 25));
+        this.setState('suit', this.beingName(e));
+        break;
+      }
+      case 'noter':
+        this.notes.push(`${this.life.sky.clock()} ${String(input.note).slice(0, 200)}`);
+        if (this.notes.length > 20) this.notes.shift();
+        this.action = a;
+        return this.finish('Note enregistrée dans ta mémoire.'), null;
+      default:
+        return this.finish(`Action inconnue : ${name}.`), null;
+    }
+    this.action = a;
+    return a;
+  }
+
+  update(dt) {
+    super.update(dt);
+    if ((this.seenTick += dt) > 0.5) { this.seenTick = 0; this.markSeen(); this.discover(); this.unstick(); }
+    const a = this.action;
+    if (a) {
+      a.t += dt;
+      switch (a.name) {
+        case 'marcher':
+        case 'aller_vers_lieu':
+          if (this.followPath(2.4, dt)) this.finish(a.place ? `Tu es arrivé : ${a.place.name}.` : 'Tu as fini de marcher.');
+          else if (a.t > 45) { this.path = null; this.finish('Tu t\'arrêtes, le chemin était trop long.'); }
+          break;
+        case 's_approcher': case 'parler': case 'caresser': {
+          const e = a.target, d = this.dist(e);
+          const reach = a.name === 's_approcher' ? 2.2 : 1.8;
+          if (d <= reach) { this.path = null; this.interact(a, e); break; }
+          if (a.t > 30) { this.path = null; this.finish(`Tu n'arrives pas à rejoindre ${this.beingName(e)}.`); break; }
+          if (!a.repath || a.t > a.repath) { a.repath = a.t + 1.5; if (!this.goTo(e.x, e.z)) { this.finish(`Impossible d'atteindre ${this.beingName(e)}.`); break; } }
+          this.followPath(a.name === 's_approcher' ? 2.6 : 2.4, dt);
+          break;
+        }
+        case 'boire': case 'manger': {
+          if (this.path) { if (this.followPath(2.4, dt) === false && a.t > 40) { this.path = null; this.finish('Tu n\'arrives pas à y parvenir.'); } break; }
+          if (!a.eatT) {
+            a.eatT = a.t;
+            if (a.cell && a.food?.startsWith('fleur') && this.life.isEaten(a.cell.x, a.cell.z)) { this.finish('Quelqu\'un a déjà mangé cette fleur.'); break; }
+            this.setState(a.name === 'boire' ? 'boit' : 'mange', a.food || '');
+          }
+          if (a.t - a.eatT > 3) {
+            if (a.name === 'boire') this.finish('Tu bois l\'eau fraîche à grandes gorgées. Ta soif s\'apaise.', { soif: -0.7, plaisir: 0.2 });
+            else {
+              if (a.cell && a.food.startsWith('fleur')) this.life.markEaten(a.cell.x, a.cell.z);
+              const f = FOOD[a.food];
+              this.finish(f.text, { faim: f.faim, malaise: f.malaise || 0, plaisir: f.plaisir });
+            }
+          }
+          break;
+        }
+        case 'suivre': {
+          const e = a.target, d = this.dist(e);
+          if (a.t > a.duration) { this.path = null; this.finish(`Tu as suivi ${this.beingName(e)} un moment.`, { suivi: e }); break; }
+          if (d > 3.5) {
+            if (!a.repath || a.t > a.repath) { a.repath = a.t + 1.5; if (!this.goTo(e.x, e.z)) { this.finish(`Tu perds ${this.beingName(e)} de vue.`); break; } }
+            this.followPath(2.6, dt);
+          } else { this.path = null; this.heading = Math.atan2(e.x - this.x, e.z - this.z); }
+          break;
+        }
+        case 'observer':
+          this.heading += dt * 1.6;
+          if (a.t > 4) this.finish('Tu prends le temps d\'observer.\n' + this.perceive(28));
+          break;
+        case 'attendre':
+          if (a.t > a.duration) this.finish(`Tu as attendu ${a.duration} secondes.`);
+          break;
+        case 'dormir':
+          if (!this.life.sky.isNight()) { this.setState('se réveille'); this.finish('Tu te réveilles, le jour se lève.'); }
+          break;
+      }
+    }
+    if (this.bubbleTimer > 0) { this.bubbleTimer -= dt; this.bubble.visible = this.bubbleTimer > 0; }
+    this.animate(dt);
+  }
+
+  // Si First se retrouve sur une case impraticable (eau...), il rejoint la terre ferme la plus proche
+  unstick() {
+    if (this.world.standHeight(this.x, this.z) !== null) return;
+    for (let r = 1; r < 12; r++) for (let dz = -r; dz <= r; dz++) for (let dx = -r; dx <= r; dx++) {
+      if (this.world.standHeight(this.x + dx, this.z + dz) !== null) { this.x = Math.floor(this.x + dx) + 0.5; this.z = Math.floor(this.z + dz) + 0.5; return; }
+    }
+  }
+
+  think(text) {
+    if (!text) return;
+    this.bubble.userData.setText(text);
+    this.bubble.visible = true;
+    this.bubbleTimer = 10;
+    this.setState(this.state, `pense : ${text}`);
+  }
+
+  interact(a, e) {
+    this.heading = Math.atan2(e.x - this.x, e.z - this.z);
+    if (a.name === 's_approcher') {
+      if (e.kind === 'Lapin' && e.state === 'fuit') return this.finish('Le lapin détale dès que tu approches.', { relation: -0.04, cible: e });
+      return this.finish(`Tu es à côté de ${this.beingName(e)}.`, { social: e.kind === 'PNJ' ? -0.08 : -0.04, cible: e });
+    }
+    if (a.name === 'caresser') {
+      if (e.kind === 'Mouton') return this.finish(e.state === 'dort' ? 'Le mouton dort, il ne bouge pas. Sa laine est chaude.' : 'Le mouton se laisse caresser. Sa laine est épaisse et douce. Il bêle doucement.', { social: -0.12, plaisir: e.state === 'dort' ? 0.1 : 0.25, relation: 0.1, cible: e });
+      if (e.kind === 'Lapin') return this.finish('Le lapin bondit hors de portée avant que ta main ne le touche.', { plaisir: -0.1, relation: -0.05, cible: e });
+      e.talkTimer = 4; e.talkWith = this;
+      return this.finish(`${this.met.has(e.name) ? e.name : 'L\'humain'} recule d'un pas, surpris : « Hé ! On se connaît à peine ! »`, { plaisir: -0.15, relation: -0.12, cible: e });
+    }
+    // parler
+    const msg = String(a.input.message || '').slice(0, 300);
+    if (e.kind === 'Lapin') return this.finish('Le lapin remue le nez et te fixe, sans rien répondre.', { social: -0.02, cible: e });
+    if (e.kind === 'Mouton') return this.finish('Le mouton te regarde et fait « Bêêê ».', { social: -0.06, plaisir: 0.05, cible: e });
+    const before = this.known.size;
+    this.annoyed = false;
+    const asleep = e.state === 'dort';
+    const reply = npcReply(e, msg, this);
+    e.talkTimer = 6; e.talkWith = this;
+    e.setState(e.state, `parle avec First`);
+    const info = this.known.size - before;
+    const effect = asleep ? { social: -0.02, cible: e } : this.annoyed ? { social: -0.1, relation: -0.12, plaisir: -0.2, cible: e } : { social: -0.35, relation: 0.12, plaisir: 0.15, info, ennui: info ? -0.3 : -0.05, cible: e };
+    return this.finish(`Tu dis : « ${msg} »\n${reply}`, effect);
+  }
+}
+
+// ---------- Dialogues scriptés des PNJ ----------
+function revealPlace(first, npc, exclude = []) {
+  const unknown = first.life.pois.filter((p) => !first.known.has(p.name) && !exclude.includes(p.name));
+  if (!unknown.length) return null;
+  const p = unknown[Math.floor(Math.random() * unknown.length)];
+  first.known.set(p.name, p);
+  first.setState(first.state, `apprend où se trouve ${p.name}`);
+  return `${p.name}, à environ ${Math.round(Math.hypot(p.x - npc.x, p.z - npc.z))} blocs ${versLe(dirName(p.x - npc.x, p.z - npc.z))}`;
+}
+
+function npcReply(npc, msg, first) {
+  const m = msg.toLowerCase();
+  const firstTime = !first.met.has(npc.name);
+  first.met.add(npc.name);
+  npc.metFirst = (npc.metFirst || 0) + 1;
+  const now = first.life.sky.hours();
+  if (!firstTime && npc.lastTalkH !== undefined && now - npc.lastTalkH < 1.5 && npc.state !== 'dort') {
+    npc.lastTalkH = now;
+    first.annoyed = true;
+    return npc.name.startsWith('Aldo') ? 'Aldo soupire : « Encore toi ? Laisse-moi un peu travailler, veux-tu. »' : 'Mira lève les yeux au ciel : « On vient de parler ! Laisse-moi souffler un peu. »';
+  }
+  npc.lastTalkH = now;
+  if (npc.state === 'dort') {
+    if (firstTime) first.met.delete(npc.name);
+    return npc.name.startsWith('Aldo') ? 'L\'humain au chapeau dort profondément. Il marmonne quelque chose à propos de moutons.' : 'L\'humaine dort près des braises. Elle ne répond pas.';
+  }
+  if (npc.name.startsWith('Aldo')) {
+    const hut = first.life.pois.find((p) => p.name === 'la cabane du berger');
+    if (firstTime) {
+      if (hut) first.known.set(hut.name, hut);
+      return `L'humain sourit : « Bonjour, étranger ! Je m'appelle Aldo, je suis le berger de ce troupeau. Ma cabane est par là, ${versLe(dirName(hut.x - npc.x, hut.z - npc.z))}. On ne voit pas souvent de nouveaux visages par ici. D'où viens-tu ? »`;
+    }
+    if (/mouton|troupeau|bête/.test(m)) {
+      const n = first.life.herds[0].members.length;
+      return `Aldo : « J'ai ${n} moutons. Ils me suivent partout pendant la journée. Il y en a d'autres, sauvages, plus loin, qui n'ont pas de berger. »`;
+    }
+    if (/lac|eau|rivière|lieu|endroit|où|monde|explor/.test(m)) {
+      const r = revealPlace(first, npc);
+      return r ? `Aldo réfléchit : « Si tu aimes te promener, va voir ${r}. »` : 'Aldo : « Tu as déjà vu tout ce que je connais, voyageur ! »';
+    }
+    if (/nuit|dorm|cabane|maison/.test(m)) return 'Aldo : « Le soir, je rentre dormir dans ma cabane. Les moutons restent dehors, ils n\'ont pas peur de la nuit. »';
+    if (/qui es|nom|appelle/.test(m)) return 'Aldo : « Je te l\'ai dit, je suis Aldo, le berger. Et toi, comment t\'appelles-tu ? »';
+    const lines = ['Aldo : « Belle journée pour faire paître les bêtes. »', 'Aldo : « Il paraît qu\'une voyageuse rousse traîne dans le coin. »', 'Aldo hoche la tête : « Hmm, intéressant. »', 'Aldo : « Fais attention à ne pas effrayer les lapins, ils sont nerveux. »'];
+    return lines[npc.metFirst % lines.length];
+  }
+  // Mira
+  if (firstTime) {
+    const a = revealPlace(first, npc), b = revealPlace(first, npc);
+    return `L'humaine lève les yeux : « Salut ! Moi c'est Mira, je parcours ces terres. ${a ? `Tu devrais voir ${a}.` : ''} ${b ? `Et ${b}, ça vaut le détour.` : ''} Tu as l'air nouveau ici. »`;
+  }
+  if (/lac|eau|rivière|lieu|endroit|où|colline|monde|explor|voir/.test(m)) {
+    const r = revealPlace(first, npc);
+    return r ? `Mira : « Il y a aussi ${r}. Je l'ai découvert il y a peu. »` : 'Mira rit : « Tu connais déjà autant d\'endroits que moi ! »';
+  }
+  if (/feu|nuit|camp|dorm/.test(m)) return 'Mira : « La nuit, j\'allume un feu là où je me trouve et je dors à la belle étoile. »';
+  if (/berger|aldo|mouton/.test(m)) return 'Mira : « Le berger, Aldo ? Il vit dans une cabane au toit rouge, près de l\'eau. »';
+  if (/qui es|nom|appelle/.test(m)) return 'Mira : « Mira, voyageuse. Et toi, qui es-tu vraiment ? »';
+  const lines = ['Mira : « Le vent tourne, demain il fera beau. »', 'Mira : « Ce monde est plus grand qu\'il n\'y paraît. »', 'Mira sourit sans répondre et regarde l\'horizon.', 'Mira : « Tu poses beaucoup de questions, toi ! »'];
+  return lines[npc.metFirst % lines.length];
+}
+
+// ===== brain.js =====
+// Le cerveau de First : à chaque décision, Claude reçoit ce que First perçoit et choisit une action.
+
+// Prix en dollars par million de jetons (entrée, sortie)
+const MODELS = {
+  'claude-opus-5-5': { label: 'Claude Opus 5.5 (le plus capable)', in: 4, out: 20, fallback: true },
+  'claude-sonnet-5-5': { label: 'Claude Sonnet 5.5 (équilibré)', in: 2, out: 10, fallback: true },
+  'claude-haiku-5-5': { label: 'Claude Haiku 5.5 (le moins cher)', in: 0.1, out: 0.5, fallback: false },
+};
+
+const SYSTEM = `Tu es First. Tu viens d'apparaître dans un monde inconnu, fait de blocs : prairies, collines, eau, arbres, créatures et peut-être d'autres êtres. Tu ne sais rien de ce monde ni de la raison de ta présence.
+
+Tu es libre. Personne ne te donne d'objectif : explore, observe, rencontre, fixe-toi tes propres buts et fais évoluer ta compréhension du monde au fil de tes découvertes.
+
+À chaque tour, tu reçois ce que tu perçois et le résultat de ta dernière action. Réponds alors :
+1. par une pensée courte, en français, à la première personne (une ou deux phrases), qui dit ce que tu remarques ou ce que tu veux faire ;
+2. puis par l'appel d'exactement un outil, l'action que tu choisis.
+
+Ne décris que ce que tu perçois vraiment, n'invente pas ce que tu n'as pas vu. Les êtres sont désignés par un numéro (#12) : utilise ce numéro pour t'approcher d'eux, leur parler ou les caresser. Le nord est vers les z décroissants. La nuit, tu vois moins loin et le sommeil peut te gagner. Utilise l'outil noter pour retenir ce qui te semble important : tes notes te suivent d'un tour à l'autre, contrairement à tes pensées.`;
+
+const tool = (name, description, properties = {}) => ({
+  name, description, strict: true,
+  input_schema: { type: 'object', properties, required: Object.keys(properties), additionalProperties: false },
+});
+const TOOLS = [
+  tool('marcher', 'Marcher dans une direction sur une distance donnée (1 à 30 blocs).', {
+    direction: { type: 'string', enum: DIRECTIONS }, distance: { type: 'integer', description: 'Nombre de blocs, de 1 à 30' },
+  }),
+  tool('aller_vers_lieu', 'Aller vers un lieu que tu connais déjà, par son nom exact.', { lieu: { type: 'string' } }),
+  tool('s_approcher', 'S\'approcher d\'un être visible.', { cible: { type: 'integer', description: 'Numéro de l\'être' } }),
+  tool('parler', 'Aller vers un être et lui dire quelque chose.', { cible: { type: 'integer' }, message: { type: 'string' } }),
+  tool('caresser', 'Aller vers un être et essayer de le caresser.', { cible: { type: 'integer' } }),
+  tool('observer', 'Tourner sur toi-même et observer plus loin que d\'habitude.'),
+  tool('attendre', 'Rester sur place un moment (2 à 60 secondes).', { secondes: { type: 'integer' } }),
+  tool('dormir', 'Dormir jusqu\'au matin. Seulement la nuit.'),
+  tool('noter', 'Garder une note dans ta mémoire (découverte, idée, but).', { note: { type: 'string' } }),
+];
+TOOLS[TOOLS.length - 1].cache_control = { type: 'ephemeral' };
+
+class Brain {
+  constructor(first, { onUpdate } = {}) {
+    this.first = first;
+    this.onUpdate = onUpdate || (() => {});
+    this.running = false; this.busy = false;
+    this.model = 'claude-opus-5-5';
+    this.budget = 1;
+    this.cost = 0; this.decisions = 0;
+    this.status = 'First attend son réveil.';
+    this.cooldown = 0;
+    this.lastThought = '';
+  }
+
+  // apiKey : clé collée dans la page. baseURL : adresse d'un serveur intermédiaire (plus tard, Cloudflare).
+  configure({ apiKey, baseURL, model, budget }) {
+    if (model) this.model = model;
+    if (budget) this.budget = budget;
+    this.client = new Anthropic({
+      apiKey: apiKey || 'via-serveur',
+      baseURL: baseURL || undefined,
+      dangerouslyAllowBrowser: true, // la clé reste dans le navigateur de son propriétaire
+      maxRetries: 2,
+    });
+  }
+
+  start() {
+    if (!this.client) return;
+    this.running = true;
+    this.status = 'First est éveillé.';
+    if (this.first.state === 'attend son réveil') this.first.setState('attend', 'se réveille');
+    this.onUpdate();
+  }
+  stop(reason = 'First est en pause.') { this.running = false; this.status = reason; this.onUpdate(); }
+
+  tick(dt) {
+    this.cooldown -= dt;
+    if (!this.running || this.busy || this.first.action || this.cooldown > 0) return;
+    if (this.cost >= this.budget) return this.stop(`Plafond de dépense atteint (${this.budget.toFixed(2)} $). Augmente-le pour continuer.`);
+    this.decide();
+  }
+
+  buildPrompt() {
+    const f = this.first;
+    const parts = [f.perceive()];
+    parts.push(`\nRésultat de ta dernière action :\n${f.pendingResult}`);
+    if (f.history.length > 1) parts.push('\nTes dernières actions :\n' + f.history.slice(-8, -1).map((h) => `- ${h.time} ${h.action} → ${h.result.split('\n')[0]}`).join('\n'));
+    parts.push(f.notes.length ? '\nTes notes :\n' + f.notes.map((n) => `- ${n}`).join('\n') : '\nTu n\'as encore rien noté.');
+    if (f.met.size) parts.push(`\nÊtres que tu as rencontrés : ${[...f.met].join(', ')}.`);
+    return parts.join('\n');
+  }
+
+  async decide() {
+    this.busy = true;
+    const f = this.first, model = MODELS[this.model];
+    f.setState('réfléchit');
+    this.onUpdate();
+    try {
+      const params = {
+        model: this.model,
+        max_tokens: 4000,
+        thinking: { type: 'adaptive' },
+        output_config: { effort: 'low' },
+        system: [{ type: 'text', text: SYSTEM }],
+        tools: TOOLS,
+        messages: [{ role: 'user', content: this.buildPrompt() }],
+      };
+      let resp;
+      if (model.fallback) {
+        // Si le modèle refuse une requête, l'API la relance sur un modèle de repli
+        resp = await this.client.beta.messages.create({ ...params, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' });
+      } else {
+        resp = await this.client.messages.create(params);
+      }
+      this.account(resp.usage, model);
+      this.decisions++;
+      if (resp.stop_reason === 'refusal') {
+        f.pendingResult = 'Ta réflexion précédente n\'a pas abouti. Choisis une autre action.';
+        this.status = 'Claude a refusé cette décision, nouvelle tentative bientôt.';
+        this.cooldown = 10;
+        f.setState('attend');
+        return;
+      }
+      const thought = resp.content.filter((b) => b.type === 'text').map((b) => b.text).join(' ').trim();
+      const call = resp.content.find((b) => b.type === 'tool_use');
+      if (thought) { this.lastThought = thought; f.think(thought); }
+      if (call) {
+        f.start(call.name, call.input || {});
+        this.status = `Action : ${call.name}`;
+      } else {
+        f.pendingResult = 'Tu n\'as choisi aucune action. Choisis un outil.';
+        f.setState('attend');
+        this.cooldown = 3;
+      }
+      this.cooldown = Math.max(this.cooldown, 2);
+    } catch (err) {
+      f.setState('attend');
+      if (err instanceof Anthropic.AuthenticationError) this.stop('Clé API refusée. Vérifie-la dans le panneau.');
+      else if (err instanceof Anthropic.PermissionDeniedError) this.stop('Cette clé n\'a pas accès à ce modèle.');
+      else if (err instanceof Anthropic.RateLimitError) { this.status = 'Trop de requêtes, First patiente 30 s.'; this.cooldown = 30; }
+      else if (err instanceof Anthropic.APIConnectionError) { this.status = 'Connexion impossible à l\'API, nouvel essai dans 15 s.'; this.cooldown = 15; }
+      else if (err instanceof Anthropic.APIError) { this.status = `Erreur de l'API (${err.status}) : ${err.message}`; this.cooldown = 20; }
+      else { this.status = `Erreur : ${err.message}`; this.cooldown = 20; console.error(err); }
+    } finally {
+      this.busy = false;
+      this.onUpdate();
+    }
+  }
+
+  account(u, model) {
+    if (!u) return;
+    const inTok = (u.input_tokens || 0) + (u.cache_creation_input_tokens || 0) * 1.25 + (u.cache_read_input_tokens || 0) * 0.1;
+    this.cost += (inTok * model.in + (u.output_tokens || 0) * model.out) / 1e6;
+  }
+}
+
+// ===== mind.js =====
+// L'esprit de First : un cerveau gratuit, sans IA externe, d'où le comportement émerge.
+// - des besoins qui montent avec le temps (faim, soif, fatigue, solitude, ennui, peur)
+// - une personnalité tirée au hasard à sa naissance
+// - un apprentissage par l'expérience : chaque action laisse un souvenir bon ou mauvais
+// - des liens avec chaque être, et des lieux à lui, qu'il nomme lui-même
+// Rien de tout cela ne dit à First quoi faire : ses choix naissent de ces ingrédients.
+
+const NEEDS = ['faim', 'soif', 'fatigue', 'solitude', 'ennui', 'peur'];
+const RDIRS = DIRECTIONS.map((_, i) => { const a = (i * Math.PI) / 4; return [Math.sin(a), -Math.cos(a)]; });
+const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+const clamp01 = (v) => Math.max(0, Math.min(1, v));
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+// Instincts : ce que First « devine » avant toute expérience. L'expérience les remplace peu à peu.
+const PRIORS = {
+  boire: { soif: 0.5 }, manger: { faim: 0.2 }, dormir: { fatigue: 0.5, peur: 0.1 },
+  parler: { solitude: 0.3, ennui: 0.1 }, suivre: { solitude: 0.15 }, caresser: { solitude: 0.1 },
+  approcher: { ennui: 0.05, solitude: 0.05 }, explorer: { ennui: 0.3 }, visiter: { ennui: 0.35 },
+  observer: { ennui: 0.1 }, repos: { fatigue: 0.08 }, aller: { }, rejoindre: { solitude: 0.25, peur: 0.2 },
+};
+
+const FEEL = {
+  faim: [["J'ai un petit creux.", "Je mangerais bien quelque chose."], ['Mon ventre gargouille.', "La faim me tenaille."], ["J'ai terriblement faim.", 'Je suis affamé, il faut que je mange.']],
+  soif: [["J'ai un peu soif.", "Un peu d'eau me ferait du bien."], ['Ma gorge est sèche.', "J'ai soif."], ['Je meurs de soif.', "Il me faut de l'eau, vite."]],
+  fatigue: [['Je commence à fatiguer.', 'Je bâille.'], ['Mes jambes sont lourdes.', 'Je suis las.'], ['Je tombe de sommeil.', 'Je ne tiens plus debout.']],
+  solitude: [["Je suis un peu seul.", "Personne autour de moi..."], ["J'aimerais voir quelqu'un.", 'Il me manque une présence.'], ['La solitude me pèse.', "Je me sens si seul dans ce monde."]],
+  ennui: [["Qu'y a-t-il d'autre à voir ?", "J'ai envie de nouveauté."], ["Je m'ennuie un peu.", 'Je tourne en rond.'], ["Il me faut de l'inconnu.", "Je n'en peux plus de ce paysage."]],
+  peur: [['Le noir me rend nerveux.', "Il fait sombre..."], ["Chaque bruit me fait sursauter.", "Je n'aime pas cette obscurité."], ["J'ai peur, seul dans la nuit.", 'La nuit me terrifie.']],
+};
+
+// Ce que First retient d'une expérience, en mots
+const FACTS = {
+  'manger:fleur rouge': ['Les fleurs rouges sont sucrées et nourrissantes.', null],
+  'manger:fleur jaune': [null, 'Les fleurs jaunes me rendent malade. À éviter.'],
+  'manger:feuilles': ['Les feuilles des arbres calment un peu la faim.', 'Les feuilles ne valent pas grand-chose.'],
+  'manger:herbe': [null, "L'herbe ne me nourrit presque pas."],
+  boire: ["L'eau apaise la soif.", null],
+  'caresser:mouton': ["Les moutons aiment qu'on les caresse.", null],
+  'caresser:lapin': [null, 'Les lapins ne se laissent pas toucher.'],
+  'approcher:lapin': [null, "Les lapins s'enfuient quand j'approche."],
+  'suivre:mouton': ['La compagnie des moutons est apaisante.', null],
+  'dormir:feu': ["Dormir près d'un feu, on se sent en sécurité.", null],
+  'dormir:troupeau': ['Les moutons tiennent chaud la nuit.', null],
+  'dormir:compagnie': ["On dort mieux quand quelqu'un est près de soi.", null],
+  'dormir:cabane': ["Dormir contre la cabane d'Aldo, c'est rassurant.", "Aldo n'aime pas que je dorme chez lui."],
+  'dormir:dehors': [null, "Dormir seul à découvert, c'est inquiétant."],
+};
+const AVERSION = {
+  'manger:fleur jaune': 'Pas les fleurs jaunes, elles m\'ont rendu malade.',
+  'manger:herbe': "L'herbe ? Non, ça ne nourrit rien.",
+  'approcher:lapin': 'Inutile de poursuivre les lapins, ils fuient toujours.',
+  'caresser:lapin': 'Les lapins ne se laissent pas caresser, je le sais maintenant.',
+  'dormir:dehors': "Je n'ai pas envie de dormir seul à découvert.",
+};
+
+class Mind {
+  constructor(first, { onUpdate } = {}) {
+    this.first = first; first.mind = this;
+    this.onUpdate = onUpdate || (() => {});
+    this.running = false; this.busy = false;
+    this.decisions = 0; this.cost = 0;
+    this.status = 'First attend son réveil.';
+    this.lastThought = '';
+    this.cooldown = 0;
+    this.lastH = null;
+    this.born = true;
+    // Personnalité unique, tirée à la naissance
+    this.traits = { curiosite: rnd(0.6, 1.4), sociabilite: rnd(0.5, 1.5), prudence: rnd(0.5, 1.5), gourmandise: rnd(0.7, 1.3) };
+    this.needs = { faim: 0.25, soif: 0.3, fatigue: 0.1, solitude: 0.3, ennui: 0.6, peur: 0 };
+    this.malaise = 0;
+    this.humeur = 0;
+    this.K = {};          // savoir : clé d'action -> { n, v, relief }
+    this.rel = {};        // liens : nom ou espèce -> { aff, fam }
+    this.places = [];     // lieux à lui
+    this.facts = [];      // ce qu'il a appris, en mots
+    this.factKeys = {};
+    this.memories = [];   // souvenirs marquants
+    this.lastSeen = {};
+    this.lastSeenCount = first.seenCount;
+    this.lastDisc = (first.discoveries || []).length;
+    this.current = null;
+    first.onFinish = (a, result, effect) => this.onFinish(a, result, effect);
+    if (first.savedMind) this.restore(first.savedMind);
+  }
+
+  // ---------- Cycle de vie ----------
+  start() { this.running = true; this.status = 'First est éveillé.'; this.onUpdate(); }
+  stop(reason = 'First est en pause.') { this.running = false; this.status = reason; this.onUpdate(); }
+
+  tick(dt) {
+    const f = this.first, sky = f.life.sky;
+    const h = sky.hours();
+    let dh = this.lastH === null ? 0 : h - this.lastH;
+    this.lastH = h;
+    if (dh < 0 || dh > 2) dh = 0; // saut d'heure manuel avec le curseur
+    if (this.running && dh > 0) this.live(dh);
+    this.cooldown -= dt;
+    // Repère les PNJ qu'il voit
+    for (const e of f.life.entities) if (e.kind === 'PNJ' && f.met.has(e.name) && f.dist(e) < 20) this.lastSeen[e.name] = { x: e.x, z: e.z, h };
+    // Interrompt une marche si un inconnu apparaît
+    if (this.running && f.action && ['marcher', 'aller_vers_lieu'].includes(f.action.name)) {
+      const stranger = f.life.entities.find((e) => e.kind === 'PNJ' && e.state !== 'dort' && !f.met.has(e.name) && f.dist(e) < 12);
+      if (stranger) { f.path = null; f.finish("Tu t'arrêtes : quelqu'un est en vue."); }
+    }
+    if (!this.running || f.action || this.cooldown > 0) return;
+    this.decide();
+  }
+
+  // Les besoins évoluent avec le temps qui passe
+  live(dh) {
+    const f = this.first, n = this.needs, t = this.traits;
+    const sleeping = f.action?.name === 'dormir';
+    n.faim += 0.045 * dh * Math.sqrt(t.gourmandise);
+    n.soif += 0.065 * dh;
+    n.fatigue += sleeping ? -0.16 * dh * (this.sleepQuality || 0.6) : 0.05 * dh;
+    const company = this.company();
+    n.solitude += 0.035 * dh * t.sociabilite - 0.06 * dh * Math.min(1.5, company);
+    n.ennui += 0.035 * dh * t.curiosite;
+    // Voir du nouveau chasse l'ennui
+    const seenGain = (f.seenCount - this.lastSeenCount) / (f.world.size * f.world.size) * 100;
+    this.lastSeenCount = f.seenCount;
+    n.ennui -= seenGain * 0.15;
+    const disc = (f.discoveries || []).length;
+    if (disc > this.lastDisc) { n.ennui -= 0.3 * (disc - this.lastDisc); this.remember(`J'ai découvert ${f.discoveries[disc - 1]}.`, 0.4); }
+    this.lastDisc = disc;
+    // La peur monte la nuit quand il est seul et à découvert
+    const night = f.life.sky.isNight();
+    const where = this.shelter();
+    const target = !night ? 0 : where === 'dehors' ? 0.75 * t.prudence : 0.12;
+    n.peur += (target - n.peur) * Math.min(1, 0.6 * dh);
+    this.malaise = Math.max(0, this.malaise - 0.12 * dh);
+    for (const k of NEEDS) n[k] = clamp01(n[k]);
+    // L'humeur suit le bien-être général
+    const discomfort = NEEDS.reduce((s, k) => s + n[k] * n[k], 0) / NEEDS.length + this.malaise * 0.5;
+    this.humeur += ((0.4 - discomfort * 2) - this.humeur) * Math.min(1, 0.3 * dh);
+  }
+
+  company() {
+    const f = this.first;
+    let c = 0;
+    for (const e of f.life.entities) {
+      if (e === f) continue;
+      const d = f.dist(e);
+      if (d > 6) continue;
+      if (e.kind === 'PNJ') c += 1;
+      else if (e.kind === 'Mouton') c += 0.25 * (1 + (this.rel.mouton?.aff || 0));
+    }
+    return c;
+  }
+
+  // Où First se trouve-t-il, du point de vue de la sécurité ?
+  shelter(x = this.first.x, z = this.first.z) {
+    const f = this.first, life = f.life, hut = f.world.hut;
+    const near = (e, r) => Math.hypot(e.x - x, e.z - z) < r;
+    const mira = life.entities.find((e) => e.name?.startsWith('Mira'));
+    if (mira && mira.fire?.visible && near(mira, 6)) return 'feu';
+    if (hut && Math.hypot(hut.door.x - x, hut.door.z - z) < 7) return 'cabane';
+    if (life.entities.some((e) => e.kind === 'PNJ' && near(e, 5))) return 'compagnie';
+    if (life.entities.filter((e) => e.kind === 'Mouton' && near(e, 6)).length >= 3) return 'troupeau';
+    return 'dehors';
+  }
+
+  urgency(k) {
+    const t = this.traits, w = { faim: t.gourmandise, soif: 1.2, fatigue: 1, solitude: t.sociabilite, ennui: t.curiosite, peur: t.prudence * 1.3 }[k];
+    return w * this.needs[k] * this.needs[k];
+  }
+  know(key) { return this.K[key]; }
+  value(key) { return this.K[key]?.v || 0; }
+
+  // ---------- Décider ----------
+  decide() {
+    const f = this.first, sky = f.life.sky;
+    this.decisions++;
+    const night = sky.isNight();
+    const opts = [];
+    const add = (o) => opts.push(o);
+
+    // Boire
+    if (this.needs.soif > 0.2) {
+      const w = f.findNearby('eau', 20);
+      if (w) add({ key: 'boire', prior: 'boire', name: 'boire', input: { x: w.x, z: w.z }, dist: w.dist, intent: "Je vais boire à l'eau, là-bas.", curious: "Cette eau est-elle bonne à boire ?" });
+      else {
+        const p = this.nearestPlace('eau');
+        if (p) add({ key: 'aller:eau', prior: 'boire', name: 'aller_vers_lieu', input: { lieu: p.name }, dist: this.distTo(p) , discount: 0.7, intent: `Je retourne boire à ${p.name}.` });
+      }
+    }
+    // Manger
+    if (this.needs.faim > 0.15) {
+      for (const food of ['fleur rouge', 'fleur jaune', 'feuilles']) {
+        const s = f.findNearby(food, 16);
+        if (s) add({ key: `manger:${food}`, prior: 'manger', name: 'manger', input: { aliment: food, x: s.x, z: s.z, cell: s.cell }, dist: s.dist, intent: `Je vais manger ${food === 'feuilles' ? 'des feuilles' : 'une ' + food}.`, curious: food === 'feuilles' ? 'Ces feuilles se mangent-elles ?' : `Je me demande si cette ${food} se mange.` });
+      }
+      if (f.onGrass()) add({ key: 'manger:herbe', prior: 'manger', name: 'manger', input: { aliment: 'herbe' }, dist: 0, intent: "Je goûte l'herbe sous mes pieds.", curious: "Les moutons mangent de l'herbe... et moi ?" });
+      const p = this.nearestPlace('nourriture');
+      if (p && this.distTo(p) > 6) add({ key: 'aller:nourriture', prior: 'manger', name: 'aller_vers_lieu', input: { lieu: p.name }, dist: this.distTo(p), discount: 0.8, intentKey: 'manger:fleur rouge', intent: `Je retourne à ${p.name} pour manger.` });
+    }
+    // Dormir, ou chercher un endroit sûr pour la nuit
+    if (night) {
+      const here = this.shelter();
+      add({ key: `dormir:${here}`, prior: 'dormir', name: 'dormir', input: {}, dist: 0, shelter: here, intent: here === 'dehors' ? 'Je vais dormir ici.' : { feu: 'Je dors près du feu.', cabane: "Je dors contre la cabane d'Aldo.", compagnie: 'Je dors près de quelqu\'un.', troupeau: 'Je dors au milieu des moutons.' }[here] });
+      const mira = f.life.entities.find((e) => e.name?.startsWith('Mira'));
+      if (here !== 'feu' && mira?.fire?.visible && f.met.has(mira.name) && f.dist(mira) < 45)
+        add({ key: 'rejoindre:feu', prior: 'rejoindre', valueKey: 'dormir:feu', name: 's_approcher', input: { cible: mira.id }, dist: f.dist(mira), intent: 'Je rejoins le feu de Mira pour la nuit.' });
+      const hutP = f.known.get('la cabane du berger');
+      if (here !== 'cabane' && hutP) add({ key: 'rejoindre:cabane', prior: 'rejoindre', valueKey: 'dormir:cabane', name: 'aller_vers_lieu', input: { lieu: hutP.name }, dist: this.distTo(hutP), intent: "Je vais passer la nuit près de la cabane d'Aldo." });
+      const sheep = f.life.entities.filter((e) => e.kind === 'Mouton' && f.dist(e) < 25);
+      if (here !== 'troupeau' && sheep.length >= 3) add({ key: 'rejoindre:troupeau', prior: 'rejoindre', valueKey: 'dormir:troupeau', name: 's_approcher', input: { cible: sheep[0].id }, dist: f.dist(sheep[0]), intent: 'Je vais me blottir près des moutons.' });
+      const abri = this.nearestPlace('abri');
+      if (abri && this.distTo(abri) > 5) add({ key: 'rejoindre:abri', prior: 'rejoindre', valueKey: 'dormir:dehors', name: 'aller_vers_lieu', input: { lieu: abri.name }, dist: this.distTo(abri), intent: `Je retourne à ${abri.name} pour la nuit.` });
+    } else if (this.needs.fatigue > 0.4) {
+      add({ key: 'repos', prior: 'repos', name: 'attendre', input: { secondes: 15 }, dist: 0, intent: 'Je me pose un instant pour reprendre des forces.' });
+    }
+    // Les êtres autour de lui
+    const beings = f.life.entities.filter((e) => e !== f && f.dist(e) < (night ? 10 : 22)).sort((a, b) => f.dist(a) - f.dist(b));
+    let sheepDone = false, rabbitDone = false;
+    for (const e of beings) {
+      const d = f.dist(e);
+      if (e.kind === 'PNJ') {
+        const who = f.met.has(e.name) ? e.name : 'inconnu', short = e.name.split(' ')[0];
+        if (e.state !== 'dort') add({ key: `parler:${who}`, prior: 'parler', name: 'parler', input: { cible: e.id, message: this.say(e) }, dist: d, being: e,
+          intent: f.met.has(e.name) ? `Je vais parler à ${short}.` : "Quelqu'un ! Je vais le saluer.", curious: 'Qui est cet être qui me ressemble ?' });
+        if (f.met.has(e.name) && e.state !== 'dort') add({ key: `suivre:${e.name}`, prior: 'suivre', name: 'suivre', input: { cible: e.id, secondes: 30 }, dist: d, being: e, intent: `Je vais suivre ${short} un moment, pour voir où il va.`.replace('il va', e.name.startsWith('Mira') ? 'elle va' : 'il va') });
+      } else if (e.kind === 'Mouton' && !sheepDone) {
+        sheepDone = true;
+        add({ key: 'caresser:mouton', prior: 'caresser', name: 'caresser', input: { cible: e.id }, dist: d, being: e, intent: 'Je vais caresser ce mouton.', curious: 'Ces créatures laineuses se laisseraient-elles toucher ?' });
+        add({ key: 'suivre:mouton', prior: 'suivre', name: 'suivre', input: { cible: e.id, secondes: 30 }, dist: d, being: e, intent: 'Je vais marcher un peu avec les moutons.' });
+      } else if (e.kind === 'Lapin' && !rabbitDone && d < 12) {
+        rabbitDone = true;
+        add({ key: 'approcher:lapin', prior: 'approcher', name: 's_approcher', input: { cible: e.id }, dist: d, being: e, intent: "Je m'approche doucement du lapin.", curious: 'Une petite créature aux longues oreilles... Que fait-elle ?' });
+        add({ key: 'caresser:lapin', prior: 'caresser', name: 'caresser', input: { cible: e.id }, dist: d, being: e, intent: 'Je vais essayer de caresser ce lapin.', curious: 'Est-ce que le lapin se laisserait caresser ?' });
+      }
+    }
+    // Chercher de la compagnie quand personne n'est là
+    if (this.needs.solitude > 0.45 && !beings.some((e) => e.kind === 'PNJ')) {
+      const friends = Object.entries(this.lastSeen).filter(([name]) => (this.rel[name]?.aff || 0) > -0.2).sort((a, b) => b[1].h - a[1].h);
+      if (friends.length) {
+        const [name, p] = friends[0];
+        add({ key: `retrouver:${name}`, prior: 'rejoindre', valueKey: `parler:${name}`, name: 'marcher', input: this.walkToward(p.x, p.z), dist: Math.hypot(p.x - f.x, p.z - f.z), intent: `Je vais chercher ${name.split(' ')[0]}, je l'ai vu par là.` });
+      }
+    }
+    // Explorer l'inconnu
+    if (!night || this.traits.prudence < 0.8) {
+      const ex = this.bestExploreDirection();
+      if (ex) add({ key: 'explorer', prior: 'explorer', name: 'marcher', input: { direction: ex.dir, distance: 12 + Math.floor(Math.random() * 12) }, dist: 0, bonus: Math.min(0.15, ex.unseen / 200), intent: pick([`Je n'ai jamais vu ce qu'il y a ${au(ex.dir)}. Allons voir.`, `Le monde s'étend ${versLe(ex.dir)}. J'explore.`, `Qu'y a-t-il plus loin, ${versLe(ex.dir)} ?`]) });
+    }
+    // Visiter un lieu connu mais pas encore vu de près
+    for (const p of f.known.values()) {
+      if (p.personal || this.visitedPlace(p)) continue;
+      add({ key: 'visiter', prior: 'visiter', name: 'aller_vers_lieu', input: { lieu: p.name }, dist: this.distTo(p), intent: `On m'a parlé de ${p.name}. Je veux le voir.` });
+    }
+    if (this.decisions % 4 === 0) add({ key: 'observer', prior: 'observer', name: 'observer', input: {}, dist: 0, intent: 'Je prends le temps de regarder autour de moi.' });
+
+    // Choix : chaque option est jugée selon les besoins, l'expérience, la nouveauté et un peu de hasard
+    for (const o of opts) o.score = this.score(o);
+    opts.sort((a, b) => b.score - a.score);
+    const o = opts[0];
+    if (!o) { this.cooldown = 2; return; }
+    this.current = { key: o.key, opt: o, needs: { ...this.needs } };
+    if (o.name === 'dormir') { this.sleepCtx = o.shelter; this.sleepQuality = this.qualityOf(o.shelter); this.fatigueAtSleep = this.needs.fatigue; }
+    const thought = this.compose(o, opts);
+    this.lastThought = thought;
+    f.think(thought);
+    f.start(o.name, o.input);
+    this.status = `Action : ${o.name}`;
+    this.cooldown = 1.2;
+    this.onUpdate();
+  }
+
+  score(o) {
+    const kn = this.K[o.key], prior = PRIORS[o.prior] || {};
+    let s = 0;
+    for (const k of NEEDS) {
+      const p = prior[k] || 0;
+      const learned = kn ? kn.relief[k] || 0 : p;
+      const w = kn ? kn.n / (kn.n + 1) : 0;
+      s += this.urgency(k) * ((1 - w) * p + w * learned) * (o.discount || 1);
+    }
+    s += 0.5 * (this.K[o.valueKey || o.key]?.v || 0);
+    s += this.traits.curiosite * 0.12 / (1 + (kn?.n || 0)) * (0.5 + this.needs.ennui);
+    // Liens : on va plus volontiers vers ceux qu'on apprécie
+    if (o.being) s += 0.2 * this.affinity(o.being);
+    s += o.bonus || 0;
+    s -= Math.min(0.25, (o.dist || 0) * 0.006);
+    // Lassitude : refaire sans cesse la même chose devient moins attirant
+    if (this.recent?.[0] === o.key) s -= 0.08;
+    if (this.recent?.slice(0, 3).filter((k) => k === o.key).length >= 2) s -= 0.12;
+    return s + rnd(0, 0.12);
+  }
+
+  affinity(e) { const id = e.kind === 'PNJ' ? e.name : e.kind.toLowerCase(); return this.rel[id]?.aff || 0; }
+
+  qualityOf(shelter) {
+    const aldo = this.rel['Aldo le berger']?.aff || 0;
+    return { feu: 1, compagnie: 0.9, troupeau: 0.85, cabane: aldo >= 0.25 ? 1 : 0.7, dehors: 0.55 - 0.15 * (this.traits.prudence - 1) }[shelter];
+  }
+
+  // ---------- Apprendre ----------
+  onFinish(a, result, effect) {
+    const f = this.first, cur = this.current;
+    if (!a) return;
+    if (a.name === 'dormir') { if (/réveilles/.test(result)) this.wakeUp(); return; }
+    // Appliquer les effets sur les besoins
+    const n = this.needs;
+    if (effect.faim) n.faim += effect.faim;
+    if (effect.soif) n.soif += effect.soif;
+    if (effect.social) n.solitude += effect.social;
+    if (effect.ennui) n.ennui += effect.ennui;
+    if (effect.malaise) this.malaise += effect.malaise;
+    for (const k of NEEDS) n[k] = clamp01(n[k]);
+    if (effect.cible && effect.relation) this.bond(effect.cible, effect.relation);
+    if (effect.suivi) {
+      const id = effect.suivi.kind === 'PNJ' ? effect.suivi.name : effect.suivi.kind.toLowerCase();
+      this.bond(effect.suivi, 0.05);
+      n.solitude = clamp01(n.solitude - 0.2);
+      effect.plaisir = (effect.plaisir || 0) + 0.1 * (1 + (this.rel[id]?.aff || 0));
+    }
+    if (!cur || !cur.key) return;
+    // Récompense : ce que l'action a soulagé, pondéré par le besoin qu'il en avait
+    let r = 0;
+    const relief = {};
+    for (const k of NEEDS) { relief[k] = Math.max(0, cur.needs[k] - n[k]); r += relief[k] * (0.4 + cur.needs[k]); }
+    r += (effect.plaisir || 0) - 1.4 * (effect.malaise || 0) + 0.4 * (effect.relation || 0) + (effect.info ? 0.3 : 0);
+    if (/Impossible|n'arrives pas|ne trouves pas|perds/.test(result)) r -= 0.15;
+    this.learn(cur.key, r, relief);
+    // Lieux personnels
+    if (a.name === 'boire' && r > 0.2) this.makePlace('eau');
+    if (a.name === 'manger' && a.food === 'fleur rouge' && r > 0.2) this.makePlace('nourriture');
+    this.current = null;
+  }
+
+  learn(key, r, relief) {
+    const kn = this.K[key] ||= { n: 0, v: 0, relief: {} };
+    kn.n++;
+    const alpha = Math.max(0.3, 1 / kn.n);
+    kn.v += alpha * (r - kn.v);
+    for (const k of NEEDS) kn.relief[k] = (kn.relief[k] || 0) + alpha * ((relief[k] || 0) - (kn.relief[k] || 0));
+    (this.recent ||= []).unshift(key); this.recent.length = Math.min(this.recent.length, 6);
+    this.humeur = Math.max(-1, Math.min(1, this.humeur + r * 0.2));
+    // Une leçon assez nette devient un fait qu'il retient
+    const fact = FACTS[key];
+    if (fact && kn.n >= 1) {
+      const sign = kn.v > 0.15 ? 0 : kn.v < -0.1 ? 1 : -1;
+      if (sign >= 0 && fact[sign] && this.factKeys[key] !== sign) {
+        this.factKeys[key] = sign;
+        this.facts = this.facts.filter((t) => !fact.includes(t));
+        this.facts.push(fact[sign]);
+        this.note(fact[sign]);
+      }
+    }
+    if (key.startsWith('parler:') && kn.v > 0.25 && kn.n >= 2) {
+      const name = key.slice(7);
+      if (name !== 'inconnu' && this.factKeys[key] !== 0) { this.factKeys[key] = 0; const t = `Parler avec ${name.split(' ')[0]} me fait du bien.`; this.facts.push(t); this.note(t); }
+    }
+  }
+
+  bond(e, delta) {
+    const id = e.kind === 'PNJ' ? e.name : e.kind.toLowerCase();
+    const r = this.rel[id] ||= { aff: 0, fam: 0 };
+    const before = r.aff;
+    r.aff = Math.max(-1, Math.min(1, r.aff + delta));
+    r.fam = Math.min(1, r.fam + 0.08);
+    if (e.kind === 'PNJ') {
+      const short = id.split(' ')[0];
+      if (before < 0.4 && r.aff >= 0.4) { this.remember(`${short} est devenu${short === 'Mira' ? 'e' : ''} mon ami${short === 'Mira' ? 'e' : ''}.`, 0.6); this.note(`${short} est mon ami${short === 'Mira' ? 'e' : ''}.`); }
+      if (before > -0.2 && r.aff <= -0.2) { this.remember(`Je crois que j'agace ${short}.`, -0.4); this.note(`${short} semble agacé par moi.`); }
+    }
+  }
+
+  wakeUp() {
+    const f = this.first, ctx = this.sleepCtx || 'dehors', q = this.sleepQuality || 0.6;
+    const relief = { fatigue: Math.max(0, (this.fatigueAtSleep || 0.5) - this.needs.fatigue), peur: 0 };
+    let r = relief.fatigue + (q - 0.7);
+    let text = { feu: 'Nuit paisible, bercé par le crépitement du feu.', compagnie: 'Tu as bien dormi, rassuré par une présence.', troupeau: 'La chaleur des moutons t\'a tenu chaud toute la nuit.', dehors: q < 0.6 ? 'Nuit agitée : chaque bruit t\'a réveillé.' : 'Nuit calme, à la belle étoile.', cabane: '' }[ctx];
+    if (ctx === 'cabane') {
+      const aldo = f.life.entities.find((e) => e.name?.startsWith('Aldo'));
+      if ((this.rel['Aldo le berger']?.aff || 0) >= 0.25) { text = "Aldo t'a laissé dormir à l'abri de sa cabane. Nuit douce."; if (aldo) this.bond(aldo, 0.05); }
+      else { text = 'Aldo grogne en te trouvant collé à sa cabane : « Ce n\'est pas une auberge, ici ! »'; r -= 0.3; if (aldo) this.bond(aldo, -0.15); }
+    }
+    f.pendingResult += '\n' + text;
+    this.learn(`dormir:${ctx}`, r, relief);
+    if (ctx !== 'dehors' || q >= 0.6) { if (ctx === 'dehors' || ctx === 'troupeau') this.makePlace('abri'); }
+    this.remember(text, r);
+    this.sleepCtx = null; this.sleepQuality = null;
+    this.current = null;
+  }
+
+  // ---------- Lieux à lui ----------
+  makePlace(type) {
+    const f = this.first;
+    // Un lieu n'est nommé que s'il n'en connaît pas déjà un du même genre dans les parages, et pas plus de 3 par genre
+    if (this.places.some((p) => p.type === type && Math.hypot(p.x - f.x, p.z - f.z) < 30)) return;
+    if (this.places.filter((p) => p.type === type).length >= 3) return;
+    const c = f.world.size / 2;
+    const side = Math.hypot(f.x - c, f.z - c) < 15 ? 'du centre' : (() => { const d = dirName(f.x - c, f.z - c); return d === 'est' || d === 'ouest' ? `de l'${d}` : `du ${d}`; })();
+    const base = { eau: pick(['la source', 'le point d\'eau', 'la mare']), nourriture: 'le pré aux fleurs rouges', abri: pick(['le coin tranquille', 'mon abri', 'le creux paisible']) }[type];
+    let name = `${base} ${side}`;
+    if (f.known.has(name)) return;
+    const p = { name, x: Math.floor(f.x) + 0.5, z: Math.floor(f.z) + 0.5, type, personal: true };
+    this.places.push(p);
+    f.known.set(name, p);
+    this.remember(`J'appelle cet endroit « ${name} ».`, 0.3);
+    this.note(`J'ai nommé un lieu : ${name}.`);
+  }
+  nearestPlace(type) {
+    let best = null;
+    for (const p of this.places) if (p.type === type && (!best || this.distTo(p) < this.distTo(best))) best = p;
+    return best;
+  }
+  distTo(p) { return Math.hypot(p.x - this.first.x, p.z - this.first.z); }
+  visitedPlace(p) { return (this.visited ||= new Set()).has(p.name) || (this.distTo(p) < 5 && this.visited.add(p.name)); }
+
+  walkToward(x, z) {
+    const f = this.first, d = Math.hypot(x - f.x, z - f.z);
+    return { direction: dirName(x - f.x, z - f.z), distance: Math.max(4, Math.min(30, Math.round(d))) };
+  }
+
+  bestExploreDirection() {
+    const f = this.first, w = f.world, n = w.size;
+    let best = null;
+    DIRECTIONS.forEach((d, i) => {
+      let unseen = 0, walk = 0;
+      for (let r = 8; r <= 26; r += 3) for (let s = -6; s <= 6; s += 3) {
+        const [vx, vz] = RDIRS[i];
+        const x = Math.floor(f.x + vx * r - vz * s), z = Math.floor(f.z + vz * r + vx * s);
+        if (x < 1 || z < 1 || x >= n - 1 || z >= n - 1) continue;
+        if (!f.seen[z * n + x]) unseen++;
+        if (w.standHeight(x, z) !== null) walk++;
+      }
+      const score = unseen + walk * 0.3 + Math.random() * 4;
+      if (walk > 3 && (!best || score > best.score)) best = { dir: d, score, unseen };
+    });
+    return best;
+  }
+
+  // ---------- Parler et penser ----------
+  say(e) {
+    const f = this.first;
+    if (!f.met.has(e.name)) return pick(['Bonjour ! Qui es-tu ?', "Salut... Je viens d'arriver ici. Tu habites ce monde ?", "Bonjour, je m'appelle First. Et toi ?"]);
+    const n = this.needs;
+    if (n.faim > 0.5) return 'Sais-tu ce qui se mange, par ici ?';
+    if (n.peur > 0.4) return "La nuit me fait peur. Où dors-tu, toi ?";
+    if (this.facts.length && Math.random() < 0.3) return `J'ai appris une chose : ${this.facts[this.facts.length - 1].toLowerCase()}`;
+    return pick(['Connais-tu d\'autres endroits à explorer ?', 'Que fais-tu, aujourd\'hui ?', 'Y a-t-il un lac ou une colline par ici ?', 'Parle-moi de ce monde.']);
+  }
+
+  compose(o, opts) {
+    const parts = [];
+    // Le besoin le plus pressant
+    const top = NEEDS.map((k) => [k, this.urgency(k)]).sort((a, b) => b[1] - a[1])[0];
+    const lvl = this.needs[top[0]];
+    if (this.malaise > 0.3) parts.push("J'ai encore mal au ventre.");
+    else if (lvl > 0.4 && (top[0] !== this.lastFeel || Math.random() < 0.35)) parts.push(pick(FEEL[top[0]][lvl > 0.8 ? 2 : lvl > 0.6 ? 1 : 0]));
+    else if (Math.random() < 0.3) parts.push(this.humeur > 0.25 ? pick(['Je me sens bien.', 'Quelle belle journée.', 'Ce monde me plaît.']) : this.humeur < -0.2 ? pick(['Je ne me sens pas très bien.', 'Rien ne va comme je veux.']) : pick(['Hmm.', 'Bon.']));
+    this.lastFeel = top[0];
+    // Un souvenir qui l'a fait renoncer à quelque chose
+    const avoided = opts.find((x) => x !== o && (this.K[x.key]?.v || 0) < -0.1 && AVERSION[x.key]);
+    if (avoided && Math.random() < 0.6) parts.push(AVERSION[avoided.key]);
+    // La raison de son choix
+    const kn = this.K[o.key];
+    if (!kn && o.curious && Math.random() < 0.7) parts.push(o.curious);
+    else {
+      const fact = FACTS[o.key]?.[0];
+      if (kn && kn.v > 0.2 && fact && Math.random() < 0.5) parts.push(fact.replace(/\.$/, ',') + ' je recommence.');
+      else parts.push(typeof o.intent === 'string' ? o.intent : 'Allons-y.');
+    }
+    if (o.being?.kind === 'PNJ' && f_met(this.first, o.being)) {
+      const a = this.affinity(o.being), short = o.being.name.split(' ')[0];
+      if (a > 0.4 && Math.random() < 0.5) parts.push(`${short} est ${short === 'Mira' ? 'une amie' : 'un ami'}.`);
+      else if (a < -0.15 && Math.random() < 0.5) parts.push(`${short} n'a pas l'air de m'apprécier...`);
+    }
+    return parts.join(' ');
+  }
+
+  remember(text, valence) {
+    this.memories.push({ h: Math.round(this.first.life.sky.hours()), text, valence });
+    if (this.memories.length > 30) this.memories.shift();
+    this.first.setState(this.first.state, text);
+  }
+  note(text) {
+    const f = this.first;
+    f.notes.push(`${f.life.sky.clock()} ${text}`);
+    if (f.notes.length > 20) f.notes.shift();
+  }
+
+  // ---------- Affichage et sauvegarde ----------
+  describe() {
+    const bar = (v) => '▰'.repeat(Math.round(v * 8)) + '▱'.repeat(8 - Math.round(v * 8));
+    const t = this.traits, lvl = (v) => (v > 1.2 ? 'très ' : v < 0.8 ? 'peu ' : '');
+    const lines = [];
+    lines.push(`Caractère : ${lvl(t.curiosite)}curieux, ${lvl(t.sociabilite)}sociable, ${lvl(t.prudence)}prudent, ${lvl(t.gourmandise)}gourmand`);
+    lines.push('');
+    for (const k of NEEDS) lines.push(`${cap(k).padEnd(9, ' ')} ${bar(this.needs[k])}`);
+    if (this.malaise > 0.05) lines.push(`Malaise    ${bar(clamp01(this.malaise))}`);
+    lines.push(`Humeur : ${this.humeur > 0.3 ? 'joyeux' : this.humeur > 0 ? 'serein' : this.humeur > -0.3 ? 'morose' : 'mal en point'}`);
+    if (this.facts.length) lines.push('', 'Ce qu\'il a appris :', ...this.facts.slice(-8).map((x) => '• ' + x));
+    const rels = Object.entries(this.rel).filter(([, r]) => r.fam > 0);
+    if (rels.length) {
+      const label = (a) => (a > 0.4 ? 'ami' : a > 0.1 ? 'apprécie' : a < -0.2 ? 'méfiance' : 'neutre');
+      lines.push('', 'Liens :', ...rels.map(([id, r]) => `• ${id === 'mouton' ? 'les moutons' : id === 'lapin' ? 'les lapins' : id} : ${label(r.aff)} (${r.aff.toFixed(2)})`));
+    }
+    if (this.places.length) lines.push('', 'Ses lieux :', ...this.places.map((p) => '• ' + p.name));
+    return lines.join('\n');
+  }
+
+  serialize() {
+    return { traits: this.traits, needs: this.needs, malaise: this.malaise, humeur: this.humeur, K: this.K, rel: this.rel, places: this.places, facts: this.facts, factKeys: this.factKeys, memories: this.memories, visited: [...(this.visited || [])] };
+  }
+  restore(d) {
+    Object.assign(this, { traits: d.traits || this.traits, needs: { ...this.needs, ...d.needs }, malaise: d.malaise || 0, humeur: d.humeur || 0, K: d.K || {}, rel: d.rel || {}, places: d.places || [], facts: d.facts || [], factKeys: d.factKeys || {}, memories: d.memories || [] });
+    this.visited = new Set(d.visited || []);
+    for (const p of this.places) this.first.known.set(p.name, p);
+    this.born = false;
+  }
+}
+
+function f_met(first, e) { return first.met.has(e.name); }
+
+// ===== main.js =====
+
+const params = new URLSearchParams(location.search);
+const seed = Number(params.get('seed')) || 1337;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+document.body.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 2000);
+
+const world = new World({ size: 160, seed });
+scene.add(world.buildMesh());
+scene.add(world.buildWater());
+const sky = new DayNight(scene, world.size);
+const life = new Life(world, sky, scene, seed);
+const hut = world.hut;
+const spawn = life.randomSpot(life.rand, (x, z) => Math.hypot(x - hut.door.x, z - hut.door.z) > 25 && Math.hypot(x - world.size / 2, z - world.size / 2) < 45);
+const first = life.add(new First(life, spawn.x, spawn.z));
+const restored = first.load(); // reprend la mémoire de First d'une visite précédente
+setInterval(() => { if (brain.decisions > 0) first.save(); }, 10000);
+
+// Caméra orbitale
+const controls = new OrbitControls(camera, renderer.domElement);
+camera.position.set(70, 60, 90);
+controls.target.set(0, 10, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.08;
+controls.minDistance = 10;
+controls.maxDistance = 220;
+controls.maxPolarAngle = Math.PI * 0.47;
+controls.screenSpacePanning = false;
+controls.update();
+
+// Interface
+const $ = (id) => document.getElementById(id);
+const clockEl = $('clock'), phaseEl = $('phase'), timeSlider = $('time');
+$('pause').onclick = () => { sky.paused = !sky.paused; $('pause').textContent = sky.paused ? '▶' : '⏸'; };
+for (const b of document.querySelectorAll('[data-speed]')) {
+  b.onclick = () => {
+    sky.speed = Number(b.dataset.speed);
+    document.querySelectorAll('[data-speed]').forEach((x) => x.classList.toggle('on', x === b));
+  };
+}
+timeSlider.oninput = () => { sky.time = Number(timeSlider.value) / 1000; };
+$('seed').textContent = seed;
+
+addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+
+// Sélection d'une créature au clic, et suivi par la caméra
+const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
+let selected = null, following = false, downAt = null;
+const infoEl = $('info');
+renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5 || e.button !== 0) return;
+  pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  raycaster.setFromCamera(pointer, camera);
+  const hit = raycaster.intersectObjects(life.group.children, true).find((h) => h.object.userData.entity);
+  select(hit ? hit.object.userData.entity : null);
+});
+function select(e) {
+  selected = e; following = !!e;
+  infoEl.style.display = e && !(e === first && $('first-panel').style.display === 'block') ? 'block' : 'none';
+  if (e) {
+    // Rapproche la caméra de la créature choisie
+    const p = e.model.position, off = camera.position.clone().sub(controls.target);
+    if (off.length() > 30) off.setLength(22);
+    controls.target.set(p.x, p.y + 0.8, p.z);
+    camera.position.copy(controls.target).add(off);
+  }
+  $('follow').classList.toggle('on', following);
+}
+$('follow').onclick = () => { following = !following; $('follow').classList.toggle('on', following); };
+$('close').onclick = () => select(null);
+addEventListener('keydown', (e) => { if (e.key === 'Escape') select(null); });
+
+function updateInfo() {
+  if (!selected) return;
+  $('i-name').textContent = selected.name;
+  $('i-kind').textContent = selected.kind;
+  $('i-state').textContent = selected.state;
+  $('i-pos').textContent = `${Math.floor(selected.x)}, ${Math.floor(selected.z)}`;
+  const log = selected.log.slice(-6).reverse().join('\n');
+  if ($('i-log').textContent !== log) $('i-log').textContent = log;
+}
+
+// ---------- Panneau de First ----------
+const proxy = params.get('proxy'); // plus tard : adresse du serveur Cloudflare
+const brains = {
+  emergent: new Mind(first, { onUpdate: () => renderFirst(true) }),
+  claude: new Brain(first, { onUpdate: () => renderFirst(true) }),
+};
+let brain = brains.emergent;
+const brainSel = $('f-brain');
+brainSel.value = localStorage.getItem('vw-brain') === 'claude' ? 'claude' : 'emergent';
+function applyBrainChoice() {
+  const next = brains[brainSel.value] || brains.emergent;
+  if (next !== brain) { brain.stop(); brain = next; window.voxelWorld && (window.voxelWorld.brain = brain); }
+  localStorage.setItem('vw-brain', brainSel.value);
+  $('f-claude').style.display = brainSel.value === 'claude' ? 'block' : 'none';
+  renderFirst(true);
+}
+brainSel.onchange = applyBrainChoice;
+const modelSel = $('f-model');
+for (const [id, m] of Object.entries(MODELS)) modelSel.add(new Option(m.label, id));
+modelSel.value = localStorage.getItem('vw-model') || 'claude-opus-5-5';
+const savedKey = localStorage.getItem('vw-claude-key');
+if (savedKey) { $('f-key').value = savedKey; $('f-remember').checked = true; }
+if (proxy) $('f-keyrow').style.display = 'none';
+$('first-btn').onclick = () => { const p = $('first-panel'); p.style.display = p.style.display === 'block' ? 'none' : 'block'; if (selected === first) infoEl.style.display = p.style.display === 'block' ? 'none' : 'block'; renderFirst(true); };
+$('f-wake').onclick = () => {
+  if (brain === brains.emergent) return brain.start();
+  const key = $('f-key').value.trim();
+  if (!key && !proxy) { brain.status = 'Colle d\'abord ta clé API Claude.'; return renderFirst(true); }
+  if ($('f-remember').checked && key) localStorage.setItem('vw-claude-key', key); else localStorage.removeItem('vw-claude-key');
+  localStorage.setItem('vw-model', modelSel.value);
+  brain.configure({ apiKey: key, baseURL: proxy, model: modelSel.value, budget: Number($('f-budget').value) || 1 });
+  brain.start();
+};
+$('f-pause').onclick = () => { brain.stop(); first.save(); };
+$('f-forget').onclick = () => { if (confirm('Effacer toute la mémoire de First ? Il recommencera de zéro.')) { first.forget(); location.reload(); } };
+applyBrainChoice();
+// Le cerveau à règles se réveille tout seul : First vit dès l'ouverture de la page
+if (brain === brains.emergent) brain.start();
+if (restored) brain.status = 'First se souvient de sa visite précédente. ' + brain.status;
+$('f-follow').onclick = () => select(first);
+$('f-budget').onchange = () => { brains.claude.budget = Number($('f-budget').value) || brains.claude.budget; };
+function renderFirst(force) {
+  if (!force && $('first-panel').style.display !== 'block') return;
+  $('f-status').textContent = brain.status;
+  $('f-state').textContent = first.state;
+  $('f-stats').textContent = `${brain.decisions} décisions · ${brain === brains.claude ? brain.cost.toFixed(3) + ' $ dépensés · ' : ''}${first.exploration().toFixed(1)} % du monde vu · ${first.known.size} lieux connus`;
+  const mind = brains.emergent.describe();
+  if ($('f-mind').textContent !== mind) $('f-mind').textContent = mind;
+  $('f-thought').textContent = brain.lastThought ? `« ${brain.lastThought} »` : '';
+  const log = first.log.slice(-14).reverse().join('\n');
+  if ($('f-log').textContent !== log) $('f-log').textContent = log;
+  $('f-wake').disabled = brain.running;
+}
+
+const followTarget = new THREE.Vector3();
+let hudTick = 0;
+const clock = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(clock.getDelta(), 0.1);
+  sky.update(dt);
+  // L'accélération du temps (x10, x60) accélère aussi la vie : on découpe en petits pas pour rester précis
+  const simDt = sky.paused ? 0 : dt * sky.speed;
+  const steps = Math.min(40, Math.ceil(simDt / 0.05));
+  for (let i = 0; i < steps; i++) { life.update(simDt / steps); brain.tick(simDt / steps); }
+  if (selected && following) {
+    followTarget.set(selected.model.position.x, selected.model.position.y + 0.8, selected.model.position.z);
+    const delta = followTarget.sub(controls.target).multiplyScalar(Math.min(1, dt * 4));
+    controls.target.add(delta);
+    camera.position.add(delta);
+  }
+  controls.update();
+  if ((hudTick += dt) > 0.25) {
+    hudTick = 0;
+    updateInfo();
+    renderFirst();
+    const c = life.counts();
+    $('counts').textContent = `${c['Lapin'] || 0} lapins · ${c['Mouton'] || 0} moutons · ${c['PNJ'] || 0} PNJ`;
+  }
+  clockEl.textContent = sky.clock();
+  phaseEl.textContent = sky.isNight() ? 'Nuit' : 'Jour';
+  if (document.activeElement !== timeSlider) timeSlider.value = Math.round(sky.time * 1000);
+  renderer.render(scene, camera);
+});
+
+// Accès depuis la console (utile pour les futures expériences)
+window.voxelWorld = { scene, camera, world, sky, controls, life, select, first, brain };
+
+</script>
+</body>
+</html>
