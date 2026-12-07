@@ -32,9 +32,17 @@
     #hudbtns { display: flex; gap: 4px; margin-top: 8px; }
     #hudbtns button { flex: 1; }
     #first-btn.on { background: #5b86de; }
-    #first-panel .head { display: flex; align-items: center; justify-content: space-between; }
-    #f-close { background: none; font-size: 18px; line-height: 1; padding: 0 4px; opacity: .7; min-width: 0; }
-    #f-close:hover { opacity: 1; background: none; }
+    #first-panel .head { display: block; }
+    #first-panel h2, #info h2 { flex: 1; min-width: 0; }
+    /* Boutons de fermeture : une vraie cible, facile à toucher du doigt */
+    .xbtn { flex: none; width: 34px; height: 34px; min-width: 0; padding: 0; border-radius: 50%; font-size: 22px; line-height: 34px; text-align: center; background: rgba(255,255,255,.12); opacity: .85; }
+    .xbtn:hover { opacity: 1; background: rgba(255,255,255,.3); }
+    #info .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .grip { display: none; }
+    #hud .top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    #hud-toggle { flex: none; min-width: 0; width: 28px; height: 28px; padding: 0; border-radius: 50%; font-size: 14px; line-height: 28px; }
+    #hud.mini #controls, #hud.mini #time, #hud.mini #counts, #hud.mini #seedrow, #hud.mini #hudbtns2, #hud.mini #ai-choice { display: none; }
+    .help-touch { display: none; }
     #f-day { font-size: 12px; font-weight: 400; color: #ffd98a; margin-left: 6px; }
     #info h2 { margin: 0 0 2px; font-size: 16px; }
     #info .kind { opacity: .7; font-size: 12px; }
@@ -53,6 +61,61 @@
     #f-status { margin-top: 8px; color: #ffd98a; }
     button:disabled { opacity: .4; cursor: default; }
     #seedrow { font-size: 11px; opacity: .6; margin-top: 4px; }
+    #hudbtns2 { display: flex; gap: 4px; margin-top: 4px; }
+    #hudbtns2 button { flex: 1; }
+    #add-ai.on, #fpv-btn.on { background: #8a5bd6; }
+    #ai-choice { display: none; margin-top: 6px; padding: 8px; border-radius: 8px; background: rgba(255,255,255,.08); font-size: 12px; }
+    #ai-choice.open { display: block; }
+    #ai-choice .row2 { display: flex; gap: 4px; margin-top: 6px; }
+    #ai-choice .row2 button { flex: 1; }
+    #f-tabs { display: none; gap: 4px; margin: 0 0 8px; }
+    #f-tabs button { flex: 1; }
+    #f-tabs button.on { background: #5b86de; }
+    #fpv-overlay { position: fixed; left: 50%; bottom: 56px; transform: translateX(-50%); max-width: min(720px, 80vw); text-align: center; color: #fff; background: rgba(10, 20, 30, .55); padding: 8px 16px; border-radius: 10px; backdrop-filter: blur(4px); display: none; }
+    body.fpv #fpv-overlay { display: block; }
+    body.fpv #info { display: none; }
+    #fpv-name { font-size: 12px; opacity: .8; }
+    #fpv-thought { font-style: italic; font-size: 15px; margin-top: 4px; }
+    #fpv-overlay .small { font-size: 11px; opacity: .6; margin-top: 4px; }
+    #fpv-exit { margin-top: 6px; }
+
+    #dialog { position: fixed; inset: 0; display: none; align-items: center; justify-content: center; background: rgba(0,0,0,.45); z-index: 20; padding: 16px; }
+    #dialog.open { display: flex; }
+    #dialog .box { max-width: 340px; color: #fff; background: rgba(14, 24, 34, .96); padding: 16px 18px; border-radius: 14px; font-size: 15px; }
+    #dialog .row2 { display: flex; gap: 8px; margin-top: 14px; }
+    #dialog .row2 button { flex: 1; min-height: 40px; }
+    #dlg-ok { background: #b8443a; }
+
+    /* ---------- Téléphone : les fenêtres deviennent des volets en bas de l'écran ---------- */
+    @media (max-width: 700px) {
+      button { min-height: 36px; font-size: 14px; }
+      .xbtn { width: 44px; height: 44px; line-height: 44px; font-size: 28px; }
+      #hud { top: 8px; left: 8px; right: auto; min-width: 210px; max-width: calc(100vw - 16px); box-sizing: border-box; padding: 8px 12px; }
+      #hudbtns button, #hudbtns2 button { white-space: nowrap; }
+      #hud h1 { font-size: 15px; margin: 0; }
+      #info, #first-panel {
+        left: 0; right: 0; top: auto; bottom: 0; width: auto; box-sizing: border-box;
+        max-height: 62vh; overflow: auto; overscroll-behavior: contain;
+        border-radius: 18px 18px 0 0; padding: 4px 16px calc(14px + env(safe-area-inset-bottom));
+        transform: translateY(105%);
+      }
+      #info.open, #first-panel.open { transform: none; }
+      #info { max-height: 45vh; }
+      #info.dragging, #first-panel.dragging { transition: none; }
+      .grip { display: block; width: 44px; height: 5px; border-radius: 3px; background: rgba(255,255,255,.45); margin: 6px auto 8px; }
+      #first-panel .head { position: sticky; top: -4px; z-index: 1; margin: -4px -16px 0; padding: 4px 16px 6px; background: rgba(14, 24, 34, .92); }
+      #first-panel .btns { flex-wrap: wrap; }
+      #first-panel .btns button { flex: 1 1 30%; }
+      #f-mind { font-size: 12px; }
+      #help .help-mouse { display: none; }
+      #help .help-touch { display: inline; }
+      body.sheet #help { display: none; }
+      #help { right: 8px; left: 8px; bottom: 8px; text-align: center; }
+      #fpv-overlay { bottom: calc(16px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); width: max-content; box-sizing: border-box; }
+      #fpv-overlay .keys { display: none; }
+      #fpv-exit { min-height: 44px; padding: 8px 20px; font-size: 15px; }
+      body.fpv #help, body.fpv #hud { display: none; } /* en vue subjective, l'écran est tout entier au regard de l'IA */
+    }
   </style>
   <script type="importmap">
     {
@@ -66,7 +129,7 @@
 </head>
 <body>
   <div id="hud">
-    <h1>Voxel World</h1>
+    <div class="top"><h1>Voxel World</h1><button id="hud-toggle" title="Replier ou déplier ce panneau">▴</button></div>
     <div id="clockrow"><span id="clock">--:--</span><span id="phase"></span></div>
     <div id="daycount">Jour 1 de First</div>
     <div id="controls">
@@ -78,10 +141,17 @@
     <input id="time" type="range" min="0" max="999" value="300" title="Heure de la journée" />
     <div id="counts"></div>
     <div id="hudbtns"><button id="first-btn" title="Ouvrir le panneau de First">First</button><button id="recenter" title="Recentrer la caméra sur First (touche F)">Recentrer</button></div>
+    <div id="hudbtns2"><button id="fpv-btn" title="Voir le monde par les yeux de First (touche V)">Vue de First</button><button id="add-ai" title="Ajouter une deuxième IA">+ IA</button></div>
+    <div id="ai-choice">
+      Ajouter une deuxième IA, avec le même esprit que First. Elle apparaît quelque part dans le monde, sans rien savoir de lui.
+      <div class="row2"><button data-add="Luna" title="Une IA au féminin">Luna (elle)</button><button data-add="Sola" title="Une IA au masculin">Sola (il)</button></div>
+      <div class="row2"><button id="ai-cancel">Annuler</button></div>
+    </div>
     <div id="seedrow">Graine du monde : <span id="seed"></span></div>
   </div>
   <div id="info">
-    <h2 id="i-name"></h2>
+    <div class="grip"></div>
+    <div class="head"><h2 id="i-name"></h2><button id="i-close" class="xbtn" title="Fermer" aria-label="Fermer">×</button></div>
     <div class="kind" id="i-kind"></div>
     <div class="row">État : <b id="i-state"></b></div>
     <div class="row">Position : <span id="i-pos"></span></div>
@@ -89,9 +159,10 @@
     <div class="btns"><button id="follow">Suivre</button><button id="close">Fermer</button></div>
   </div>
   <div id="first-panel">
-    <div class="head"><h2>First<span id="f-day"></span></h2><button id="f-close" title="Fermer">×</button></div>
+    <div class="head"><div class="grip"></div><div style="display:flex;align-items:center;justify-content:space-between"><h2><span id="f-name">First</span><span id="f-day"></span></h2><button id="f-close" class="xbtn" title="Fermer" aria-label="Fermer">×</button></div></div>
+    <div id="f-tabs"></div>
     <div>État : <b id="f-state"></b></div>
-    <label>Cerveau<select id="f-brain"><option value="emergent">Esprit émergent (gratuit, intégré)</option><option value="claude">Claude (clé API payante)</option></select></label>
+    <label id="f-brainrow">Cerveau<select id="f-brain"><option value="emergent">Esprit émergent (gratuit, intégré)</option><option value="claude">Claude (clé API payante)</option></select></label>
     <div id="f-claude" style="display:none">
     <div id="f-keyrow">
       <label>Clé API Claude<input id="f-key" type="password" placeholder="sk-ant-..." autocomplete="off" /></label>
@@ -101,18 +172,31 @@
     <label>Modèle<select id="f-model"></select></label>
     <label>Plafond de dépense pour cette session ($)<input id="f-budget" type="number" min="0.1" step="0.5" value="1" /></label>
     </div>
-    <div class="btns" style="display:flex;gap:4px;margin-top:8px"><button id="f-wake">Réveiller First</button><button id="f-pause">Pause</button><button id="f-follow" title="Recentrer la caméra sur First (touche F)">Recentrer</button><button id="f-forget" title="Effacer la mémoire de First">Oublier</button></div>
+    <div class="btns" style="display:flex;gap:4px;margin-top:8px"><button id="f-wake">Réveiller First</button><button id="f-pause">Pause</button><button id="f-follow" title="Recentrer la caméra (touche F)">Recentrer</button><button id="f-view" title="Voir par ses yeux (touche V)">Vue</button><button id="f-forget" title="Effacer la mémoire de First">Oublier</button></div>
     <div id="f-status"></div>
     <div id="f-stats" class="small"></div>
     <div id="f-thought"></div>
     <pre id="f-mind"></pre>
     <div id="f-log"></div>
   </div>
-  <div id="help">Clic gauche : tourner · Molette : zoom · Clic droit : se déplacer · Clic sur une créature : la suivre · F : recentrer sur First</div>
+  <div id="fpv-overlay"><div id="fpv-name"></div><div id="fpv-thought"></div><div class="small">Glisser : tourner la tête<span class="keys"> · V ou Échap : quitter la vue</span></div><button id="fpv-exit">Quitter la vue</button></div>
+  <div id="dialog" role="dialog" aria-modal="true"><div class="box"><p id="dlg-text" style="margin:0"></p><div class="row2"><button id="dlg-cancel">Annuler</button><button id="dlg-ok">OK</button></div></div></div>
+  <div id="help"><span class="help-mouse">Clic gauche : tourner · Molette : zoom · Clic droit : se déplacer · Clic sur une créature : la suivre · F : recentrer · V : vue de l'IA</span><span class="help-touch">Un doigt : tourner · Pincer : zoomer · Deux doigts : se déplacer · Toucher une créature : la suivre</span></div>
   <script type="module">
 import * as THREE from 'three';
-import Anthropic from '@anthropic-ai/sdk';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+// ===== store.js =====
+// Mémoire du navigateur. Ne plante jamais si elle est interdite (page intégrée dans Claude, navigation privée...) :
+// dans ce cas, les souvenirs durent le temps de la visite.
+const storeMem = new Map();
+let storeLS = null;
+try { storeLS = window.localStorage; storeLS.getItem('vw-test'); } catch { storeLS = null; }
+const store = {
+  get(k) { try { return storeLS ? storeLS.getItem(k) : storeMem.get(k) ?? null; } catch { return storeMem.get(k) ?? null; } },
+  set(k, v) { try { if (storeLS) storeLS.setItem(k, v); else storeMem.set(k, String(v)); } catch { storeMem.set(k, String(v)); } },
+  remove(k) { try { storeLS?.removeItem(k); } catch { /* rien */ } storeMem.delete(k); },
+};
+
 // ===== noise.js =====
 // Bruit de valeur 2D déterministe (seedé) + fBm. Pas de dépendance externe.
 
@@ -161,7 +245,7 @@ function fbm2(x, y, seed = 0, octaves = 4, lacunarity = 2, gain = 0.5) {
 // ===== world.js =====
 // Génération du monde en voxels et construction du maillage (faces visibles uniquement).
 
-const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, SAND = 4, WOOD = 5, LEAVES = 6, SNOW = 7, FLOWER_RED = 8, FLOWER_YELLOW = 9, PLANKS = 10, ROOF = 11;
+const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, SAND = 4, WOOD = 5, LEAVES = 6, SNOW = 7, FLOWER_RED = 8, FLOWER_YELLOW = 9, PLANKS = 10, ROOF = 11, MOSS = 12;
 
 // Palette inspirée des grandes plaines d'un royaume fantastique : verts vifs, eau turquoise.
 const COLORS = {
@@ -176,7 +260,17 @@ const COLORS = {
   [FLOWER_YELLOW]: [0xf2d43a],
   [PLANKS]: [0xb58552, 0xa97b4b],
   [ROOF]: [0xb8443a, 0xa83c33],
+  [MOSS]: [0x7d9468, 0x88a070, 0x718a5e], // roche couverte de mousse
 };
+
+const FACES = [
+  { n: [1, 0, 0], v: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], shade: 0.82 },
+  { n: [-1, 0, 0], v: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]], shade: 0.82 },
+  { n: [0, 1, 0], v: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], shade: 1.0 },
+  { n: [0, -1, 0], v: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], shade: 0.6 },
+  { n: [0, 0, 1], v: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]], shade: 0.9 },
+  { n: [0, 0, -1], v: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], shade: 0.9 },
+];
 
 class World {
   constructor({ size = 160, height = 40, seed = 1337, waterLevel = 7 } = {}) {
@@ -186,8 +280,11 @@ class World {
     this.waterLevel = waterLevel;
     this.blocks = new Uint8Array(size * size * height);
     this.heightMap = new Int16Array(size * size);
+    this.rockTop = new Int16Array(size * size); // sommet des rochers posés sur le sol (0 : aucun)
+    this.landmarks = []; // arches, aiguilles, plateaux : de quoi nommer des lieux
     this.generate();
     this.buildNav();
+    this.linkRegions();
   }
 
   // Carte de navigation précalculée : le terrain ne change plus après la génération,
@@ -321,29 +418,40 @@ class World {
     // Collines arrondies
     const hills = Math.max(0, fbm2(x / 30, z / 30, s + 7, 3) + 0.1);
     h += hills * hills * 18;
-    // Relief montagneux sur les bords, pour fermer l'horizon
-    const dx = Math.abs(x - n / 2) / (n / 2), dz = Math.abs(z - n / 2) / (n / 2);
-    const edge = Math.max(0, Math.max(dx, dz) - 0.72) / 0.28;
+    // Relief montagneux sur les bords, pour fermer l'horizon (bande de largeur bornée : la plaine profite de l'agrandissement)
+    const band = Math.min(n * 0.14, 36);
+    const toEdge = n / 2 - Math.max(Math.abs(x - n / 2), Math.abs(z - n / 2));
+    const edge = Math.max(0, band - toEdge) / band;
     h += edge * edge * (16 + fbm2(x / 12, z / 12, s + 3, 3) * 8);
+    // Plateaux rocheux aux flancs abrupts, avec une rampe pour monter
+    if (this.mesas) for (const m of this.mesas) h = Math.max(h, this.mesaHeight(x, z, m));
     // Rivière sinueuse
     const r = Math.abs(fbm2(x / 70, z / 70, s + 21, 3));
     if (r < 0.07) h = Math.min(h, this.waterLevel - 2 + (r / 0.07) * 4);
     // Un lac
     const lx = n * 0.68, lz = n * 0.34;
+    const lr = 14 * Math.min(n / 160, 1.8); // le lac grandit avec le monde (sans tout noyer)
     const ld = Math.hypot(x - lx, z - lz) + fbm2(x / 10, z / 10, s + 5, 2) * 5;
-    if (ld < 14) h = Math.min(h, this.waterLevel - 3 + (ld / 14) * 5);
+    if (ld < lr) h = Math.min(h, this.waterLevel - 3 + (ld / lr) * 5);
     return Math.max(2, Math.min(this.height - 12, Math.floor(h)));
   }
 
   generate() {
     const { size: n, waterLevel } = this;
+    this.mesas = null;
+    this.mesas = this.pickMesas();
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) this.heightMap[z * n + x] = this.terrainHeight(x, z);
+    const H = (x, z) => this.heightMap[Math.min(n - 1, Math.max(0, z)) * n + Math.min(n - 1, Math.max(0, x))];
     for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
-      const h = this.terrainHeight(x, z);
-      this.heightMap[z * n + x] = h;
+      const h = H(x, z);
       const nearWater = h <= waterLevel;
+      // Flanc abrupt : la roche affleure sous un liseré d'herbe, comme les falaises des grandes plaines
+      const drop = h - Math.min(H(x + 1, z), H(x - 1, z), H(x, z + 1), H(x, z - 1));
+      const cliff = !nearWater && drop >= 3;
       for (let y = 0; y <= h; y++) {
         let b;
         if (y === h) b = nearWater ? SAND : (h > 26 ? SNOW : h > 21 ? STONE : GRASS);
+        else if (cliff) b = y === h - 1 && h <= 21 ? DIRT : STONE;
         else if (y > h - 3) b = nearWater ? SAND : (h > 21 ? STONE : DIRT);
         else b = STONE;
         this.set(x, y, z, b);
@@ -378,7 +486,7 @@ class World {
           const len = b - start;
           const [x0, z0] = horiz ? [start - 1, a] : [a, start - 1];
           const mx = horiz ? start + len / 2 : a, mz = horiz ? a : start + len / 2;
-          if (len >= 2 && len <= 9 && dry(x0, z0) && dry(x, z) && Math.hypot(mx - lx, mz - lz) > 20) cands.push({ horiz, a, start, len, mx, mz });
+          if (len >= 2 && len <= 14 && dry(x0, z0) && dry(x, z) && Math.hypot(mx - lx, mz - lz) > 20 * n / 160) cands.push({ horiz, a, start, len, mx, mz, ends: [x0, z0, x, z] });
           start = -1;
         }
       }
@@ -386,17 +494,45 @@ class World {
     cands.sort((p, q) => p.len - q.len);
     const chosen = [];
     for (const c of cands) {
-      if (chosen.length >= 7) break;
+      if (c.len > 9) continue;
+      if (chosen.length >= Math.round(7 * (n / 160) ** 1.5)) break;
       if (chosen.some((o) => Math.hypot(o.mx - c.mx, o.mz - c.mz) < 28)) continue;
       chosen.push(c);
     }
-    for (const c of chosen) for (let k = -1; k <= c.len; k++) for (let w = 0; w < 2; w++) {
+    this.bridgeCount = 0;
+    this.bridgeCands = cands;
+    for (const c of chosen) this.buildBridge(c);
+  }
+  buildBridge(c) {
+    const n = this.size, W = this.waterLevel;
+    for (let k = -1; k <= c.len; k++) for (let w = 0; w < 2; w++) {
       const x = c.horiz ? c.start + k : c.a + w, z = c.horiz ? c.a + w : c.start + k;
       if (this.surfaceHeight(x, z) >= W) continue;
       this.set(x, W + 1, z, PLANKS);
       this.bridges.set(z * n + x, W + 1);
     }
-    this.bridgeCount = chosen.length;
+    c.used = true;
+    this.bridgeCount++;
+  }
+  // Si la rivière coupe le monde en grandes parts sans pont, on en jette un de plus, jusqu'à tout relier
+  linkRegions() {
+    for (let round = 0; round < 16; round++) {
+      const main = this.mainRegion;
+      let best = null;
+      for (const c of this.bridgeCands) {
+        if (c.used) continue;
+        const [ax, az, bx, bz] = c.ends;
+        const ra = this.regionOf(ax, az), rb = this.regionOf(bx, bz);
+        const other = ra === main ? rb : rb === main ? ra : 0;
+        if (!other || other === main || this.regionSize[other] < 600) continue;
+        const score = c.len - this.regionSize[other] / 3000;
+        if (!best || score < best.score) best = { c, score };
+      }
+      if (!best) break;
+      this.buildBridge(best.c);
+      this._spots = null;
+      this.buildNav();
+    }
   }
 
   decorate() {
@@ -406,9 +542,10 @@ class World {
     const forest = (x, z) => fbm2(x / 25, z / 25, this.seed + 50, 2);
     this.placeHut();
     const hut = this.hut;
+    this.placeFormations(mulberry32(this.seed * 53 + 19));
     for (let z = 4; z < n - 4; z++) for (let x = 4; x < n - 4; x++) {
       const h = this.surfaceHeight(x, z);
-      if (this.get(x, h, z) !== GRASS) continue;
+      if (this.get(x, h, z) !== GRASS || this.get(x, h + 1, z) !== AIR || this.rockTop[z * n + x]) continue;
       if (hut && x > hut.x0 - 6 && x < hut.x1 + 6 && z > hut.z0 - 6 && z < hut.z1 + 6) continue;
       const density = forest(x, z) > 0.35 ? 0.03 : 0.002;
       const r = hash2(x, z, this.seed + 99);
@@ -416,7 +553,7 @@ class World {
         this.placeTree(x, h + 1, z, rand);
       } else if (r > 0.985) {
         this.set(x, h + 1, z, r > 0.993 ? FLOWER_RED : FLOWER_YELLOW);
-      } else if (r > 0.978 && r < 0.98) {
+      } else if ((r > 0.978 && r < 0.98) || (r > 0.95 && r < 0.958 && this.rockyAt(x, z))) {
         this.placeRock(x, h + 1, z, rand);
       }
     }
@@ -427,6 +564,7 @@ class World {
     const n = this.size, S = 7;
     let best = null;
     for (let z = n * 0.3 | 0; z < n * 0.7 - S; z += 2) for (let x = n * 0.3 | 0; x < n * 0.7 - S; x += 2) {
+      if (this.onMesa(x + 3, z + 3, 12)) continue; // pas de cabane perchée sur un plateau
       let mn = 99, mx = -99, ok = true;
       for (let dz = -2; dz < S + 2 && ok; dz++) for (let dx = -2; dx < S + 2; dx++) {
         const h = this.surfaceHeight(x + dx, z + dz);
@@ -470,6 +608,194 @@ class World {
     this.hut = { x0, z0, x1: x0 + S - 1, z1: z0 + S - 1, floor: h, door: { x: x0 + 3, z: z0 + S }, inside: { x: x0 + 3, z: z0 + 3 } };
   }
 
+  // ----- Plateaux rocheux -----
+  pickMesas() {
+    const n = this.size, W = this.waterLevel, count = Math.max(0, Math.round((n - 180) / 90));
+    const out = [];
+    if (!count) return out;
+    const rand = mulberry32(this.seed * 13 + 5);
+    const lx = n * 0.68, lz = n * 0.34, lr = 14 * Math.min(n / 160, 1.8);
+    for (let t = 0; t < 500 && out.length < count; t++) {
+      const x = n * 0.18 + rand() * n * 0.64, z = n * 0.18 + rand() * n * 0.64, R = 9 + rand() * 5, ang = rand() * Math.PI * 2;
+      if (Math.hypot(x - n / 2, z - n / 2) < n * 0.12) continue; // loin du cœur du monde, où naît First
+      if (Math.hypot(x - lx, z - lz) < lr + R + 10) continue;
+      if (out.some((m) => Math.hypot(m.x - x, m.z - z) < m.R + R + 40)) continue;
+      let ok = true, lo = 99, hi = -99;
+      for (let a = 0; a < 16 && ok; a++) for (const rr of [0, R * 0.6, R + 2, R + 8]) {
+        const b = this.terrainHeight(Math.floor(x + Math.cos(a / 8 * Math.PI) * rr), Math.floor(z + Math.sin(a / 8 * Math.PI) * rr));
+        if (b <= (rr > R ? W : W + 2) || b > 18) { ok = false; break; }
+        lo = Math.min(lo, b); hi = Math.max(hi, b);
+      }
+      if (!ok || hi - lo > 8) continue;
+      const base = this.terrainHeight(Math.floor(x), Math.floor(z));
+      const T = Math.min(21, base + 7 + Math.floor(rand() * 3));
+      if (T - base < 5) continue;
+      // La rampe descend vers la terre ferme, jamais vers l'eau
+      let dir = null;
+      for (let k = 0; k < 12 && !dir; k++) {
+        const a = ang + k * Math.PI / 6, c = Math.cos(a), sn = Math.sin(a);
+        let dry = true;
+        for (let d = R - 2; d <= R + 24 && dry; d += 2) for (const w of [-2, 0, 2]) {
+          const b = this.terrainHeight(Math.floor(x + c * d - sn * w), Math.floor(z + sn * d + c * w));
+          if (b <= W + 1) { dry = false; break; }
+        }
+        if (dry) dir = { c, s: sn };
+      }
+      if (!dir) continue;
+      out.push({ x, z, R, T, c: dir.c, s: dir.s });
+    }
+    return out;
+  }
+  mesaHeight(x, z, m) {
+    const dx = x - m.x, dz = z - m.z;
+    if (Math.abs(dx) > m.R + 30 || Math.abs(dz) > m.R + 30) return -99;
+    const along = dx * m.c + dz * m.s, across = -dx * m.s + dz * m.c, R0 = m.R - 3;
+    if (along > R0 && Math.abs(across) <= 2.2) return m.T - (along - R0) * 0.55; // la rampe, pente douce d'un bloc au plus
+    const edgeR = m.R + fbm2(x / 6, z / 6, this.seed + 77, 2) * 2.5;
+    return Math.hypot(dx, dz) <= edgeR ? m.T : -99;
+  }
+  onMesa(x, z, margin = 4) { return (this.mesas || []).some((m) => Math.hypot(x - m.x, z - m.z) < m.R + margin); }
+
+  // ----- Rochers -----
+  markRock(x, z, y) { const i = z * this.size + x; if (y > this.rockTop[i]) this.rockTop[i] = y; }
+  rockyAt(x, z) { return this.rockZone?.[z * this.size + x] > 0; }
+  // Sommet le plus haut d'une colonne, rochers compris (pour que la caméra n'y entre pas)
+  groundTop(x, z) { const i = z * this.size + x; return Math.max(this.heightMap[i], this.rockTop[i]); }
+
+  // Blocs moussus, amas rocheux, aiguilles et arches, semés dans la plaine
+  placeFormations(rand) {
+    const n = this.size, W = this.waterLevel, A = (n / 160) ** 2, hut = this.hut, seed = this.seed;
+    this.rockZone = new Uint8Array(n * n);
+    const free = (cx, cz, r, maxVar = 3) => {
+      cx = Math.round(cx); cz = Math.round(cz);
+      if (hut && cx > hut.x0 - 12 - r && cx < hut.x1 + 12 + r && cz > hut.z0 - 12 - r && cz < hut.z1 + 16 + r) return false;
+      if ((this.mesas || []).some((m) => Math.hypot(cx - m.x, cz - m.z) < m.R + 20 + r)) return false;
+      let lo = 99, hi = -99;
+      for (let dz = -r - 2; dz <= r + 2; dz++) for (let dx = -r - 2; dx <= r + 2; dx++) {
+        const x = cx + dx, z = cz + dz;
+        if (x < 6 || z < 6 || x >= n - 6 || z >= n - 6) return false;
+        const h = this.surfaceHeight(x, z);
+        if (h <= W + 2 || h > 22 || this.rockTop[z * n + x] || this.get(x, h + 1, z) !== AIR) return false;
+        lo = Math.min(lo, h); hi = Math.max(hi, h);
+      }
+      return hi - lo <= maxVar;
+    };
+    const column = (x, z, top, moss) => {
+      const g = this.surfaceHeight(x, z), i = z * n + x;
+      if (top <= g || this.rockTop[i] >= top) return;
+      this.set(x, g, z, STONE);
+      for (let y = g + 1; y <= top && y < this.height - 1; y++) this.set(x, y, z, y === top && moss ? MOSS : STONE);
+      this.markRock(x, z, Math.min(top, this.height - 2));
+      this.rockZone[i] = 1;
+    };
+    const gravel = (cx, cz, R) => {
+      for (let dz = -Math.ceil(R); dz <= Math.ceil(R); dz++) for (let dx = -Math.ceil(R); dx <= Math.ceil(R); dx++) {
+        const x = Math.round(cx) + dx, z = Math.round(cz) + dz;
+        if (x < 2 || z < 2 || x >= n - 2 || z >= n - 2) continue;
+        const d = Math.hypot(dx, dz) / (R * (0.75 + fbm2(x / 4, z / 4, seed + 91, 2) * 0.35));
+        if (d > 1) continue;
+        this.rockZone[z * n + x] = 1;
+        const h = this.surfaceHeight(x, z);
+        if (this.get(x, h, z) === GRASS && h <= 21 && hash2(x, z, seed + 93) < 0.15 + 0.6 * (1 - d)) this.set(x, h, z, STONE);
+      }
+    };
+    const boulder = (cx, cz, rx, rz, H, mossP = 0.5) => {
+      const ox = Math.round(cx), oz = Math.round(cz), g0 = this.surfaceHeight(ox, oz);
+      for (let dz = -Math.ceil(rz); dz <= Math.ceil(rz); dz++) for (let dx = -Math.ceil(rx); dx <= Math.ceil(rx); dx++) {
+        const x = ox + dx, z = oz + dz;
+        if (x < 3 || z < 3 || x >= n - 3 || z >= n - 3 || this.surfaceHeight(x, z) <= W) continue;
+        const t = (dx / rx) ** 2 + (dz / rz) ** 2, j = hash2(x, z, seed + 211);
+        if (t > 1 + (j - 0.5) * 0.5) continue;
+        const hgt = Math.round(H * Math.sqrt(Math.max(0, 1 - t)) + (j - 0.5) * 1.2);
+        if (hgt >= 1) column(x, z, Math.max(this.surfaceHeight(x, z), g0) + hgt, hgt >= 2 && j < mossP);
+      }
+    };
+    const spire = (cx, cz, r, H) => {
+      const ox = Math.round(cx), oz = Math.round(cz), R = Math.ceil(r);
+      let g0 = 99;
+      for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) g0 = Math.min(g0, this.surfaceHeight(ox + dx, oz + dz));
+      for (let dz = -R; dz <= R; dz++) for (let dx = -R; dx <= R; dx++) {
+        const d = Math.hypot(dx, dz) / (r + 0.3);
+        if (d > 1) continue;
+        const j = hash2(ox + dx, oz + dz, seed + 307);
+        column(ox + dx, oz + dz, g0 + Math.round(H * (1 - 0.6 * d ** 1.6) + (j - 0.5) * 2), true);
+      }
+      boulder(cx, cz, r + 1.8, r + 1.8, 2.2, 0.3); // socle d'éboulis
+    };
+    const arch = (cx, cz, alongX, S, Ha) => {
+      const L = S / 2 + 2.5, half = S / 2, Wd = 3, U = Math.ceil(L);
+      const at = (u, v) => (alongX ? [cx + u, cz + v] : [cx + v, cz + u]);
+      let g0 = 99;
+      for (let u = -U; u <= U; u++) for (let v = 0; v < Wd; v++) { const [x, z] = at(u, v); g0 = Math.min(g0, this.surfaceHeight(x, z)); }
+      for (let u = -U; u <= U; u++) for (let v = 0; v < Wd; v++) {
+        const [x, z] = at(u, v), g = this.surfaceHeight(x, z);
+        const top = Math.floor(g0 + 1 + (Ha + 2.5) * Math.sqrt(Math.max(0, 1 - (u / L) ** 2)));
+        const inner = Math.abs(u) < half ? g0 + Ha * Math.sqrt(1 - (u / half) ** 2) : -1;
+        if (top <= g) continue;
+        for (let y = g + 1; y <= top; y++) if (y > inner) this.set(x, y, z, y === top ? MOSS : STONE);
+        this.markRock(x, z, top);
+        this.rockZone[z * n + x] = 1;
+      }
+      gravel(cx + (alongX ? 0 : 1), cz + (alongX ? 1 : 0), L + 2);
+      const [mx, mz] = at(0, 1);
+      this.landmarks.push({ type: 'arche', x: mx + 0.5, z: mz + 0.5 });
+    };
+    const spot = (r, maxVar, tries, extra = () => true) => {
+      for (let t = 0; t < tries; t++) {
+        const x = 8 + Math.floor(rand() * (n - 16)), z = 8 + Math.floor(rand() * (n - 16));
+        if (extra(x, z) && free(x, z, r, maxVar)) return { x, z };
+      }
+      return null;
+    };
+    // Arches naturelles
+    const arches = [];
+    for (let i = 0; i < Math.max(1, Math.round(A * 0.6)); i++) {
+      const S = 8 + Math.floor(rand() * 5), Ha = 5 + Math.floor(rand() * 2), alongX = rand() < 0.5;
+      const p = spot(Math.ceil(S / 2 + 3), 2, 400, (x, z) => arches.every((a) => Math.hypot(a.x - x, a.z - z) > 60));
+      if (!p) continue;
+      arch(p.x, p.z, alongX, S, Ha);
+      arches.push(p);
+    }
+    // Groupes d'aiguilles de roche
+    for (let i = 0; i < Math.max(1, Math.round(A * 0.8)); i++) {
+      const p = spot(7, 4, 300);
+      if (!p) continue;
+      gravel(p.x, p.z, 10);
+      const k = 2 + Math.floor(rand() * 3);
+      for (let j = 0; j < k; j++) {
+        const a = rand() * Math.PI * 2, d = j ? 3 + rand() * 4 : 0;
+        spire(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 1.1 + rand() * 1.1, (j ? 6 : 10) + rand() * 5);
+      }
+      this.landmarks.push({ type: 'aiguilles', x: p.x + 0.5, z: p.z + 0.5 });
+    }
+    // Amas rocheux sur un lit de cailloux
+    for (let i = 0; i < Math.round(A * 4); i++) {
+      const p = spot(6, 4, 120);
+      if (!p) continue;
+      const R = 4 + rand() * 4;
+      gravel(p.x, p.z, R + 3);
+      const k = 3 + Math.floor(rand() * 4);
+      for (let j = 0; j < k; j++) {
+        const a = rand() * Math.PI * 2, d = rand() * R;
+        boulder(p.x + Math.cos(a) * d, p.z + Math.sin(a) * d, 1.2 + rand() * 2.2, 1.2 + rand() * 2.2, 2 + rand() * 3.5, 0.55);
+      }
+      if (rand() < 0.3) spire(p.x, p.z, 1.2 + rand(), 6 + rand() * 4);
+      if (i < 2) this.landmarks.push({ type: 'rochers', x: p.x + 0.5, z: p.z + 0.5 });
+    }
+    // Gros blocs isolés, souvent coiffés de mousse
+    for (let i = 0; i < Math.round(A * 16); i++) {
+      const r = 1.3 + rand() * 2.4;
+      const p = spot(Math.ceil(r), 3, 40);
+      if (p) boulder(p.x, p.z, r * (0.7 + rand() * 0.6), r * (0.7 + rand() * 0.6), 1.8 + rand() * r * 1.2);
+    }
+    // Éboulis au pied des montagnes
+    const band = Math.min(n * 0.14, 36);
+    for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+      const toEdge = n / 2 - Math.max(Math.abs(x - n / 2), Math.abs(z - n / 2));
+      if (toEdge > band - 6 && toEdge < band + 10) this.rockZone[z * n + x] = 1;
+    }
+  }
+
   isSolid(b) { return b !== AIR && b !== FLOWER_RED && b !== FLOWER_YELLOW && b !== LEAVES; }
 
   // Hauteur du bloc sur lequel on peut se tenir, ou null (eau, tronc, mur, hors limites)
@@ -495,7 +821,7 @@ class World {
 
   // Recherche de chemin (BFS sur la grille, pas de 1 bloc max en hauteur).
   // Refuse tout de suite si les deux points ne sont pas dans la même zone : plus de recherche inutile sur toute la carte.
-  findPath(sx, sz, tx, tz, maxNodes = 30000) {
+  findPath(sx, sz, tx, tz, maxNodes = this.size * this.size) {
     sx = Math.floor(sx); sz = Math.floor(sz); tx = Math.floor(tx); tz = Math.floor(tz);
     const n = this.size;
     if (this.standHeight(tx, tz) === null || this.standHeight(sx, sz) === null) return null;
@@ -540,7 +866,9 @@ class World {
   placeRock(x, y, z, rand) {
     for (let i = 0; i < 4; i++) {
       const dx = Math.floor(rand() * 2), dz = Math.floor(rand() * 2), dy = rand() < 0.3 ? 1 : 0;
+      if (this.get(x + dx, y + dy, z + dz) !== AIR) continue;
       this.set(x + dx, y + dy, z + dz, STONE);
+      this.markRock(x + dx, z + dz, y + dy);
     }
   }
 
@@ -549,26 +877,36 @@ class World {
   // Conversion grille -> coordonnées de la scène
   toScene(x, z) { return { x: x - this.size / 2, z: z - this.size / 2 }; }
 
-  buildMesh() {
+  // Le terrain est découpé en morceaux : la carte graphique ne dessine (et n'ombre) que ceux qui sont dans le champ
+  buildMesh(chunk = 45) {
+    const group = new THREE.Group();
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+    const n = this.size;
+    for (let cz = 0; cz < n; cz += chunk) for (let cx = 0; cx < n; cx += chunk) {
+      const geo = this.chunkGeometry(cx, cz, Math.min(n, cx + chunk), Math.min(n, cz + chunk));
+      if (!geo) continue;
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      group.add(mesh);
+    }
+    return group;
+  }
+
+  chunkGeometry(x0, z0, x1, z1) {
     const positions = [], normals = [], colors = [], indices = [];
-    const color = new THREE.Color();
-    const faces = [
-      { n: [1, 0, 0], v: [[1, 0, 0], [1, 1, 0], [1, 1, 1], [1, 0, 1]], shade: 0.82 },
-      { n: [-1, 0, 0], v: [[0, 0, 1], [0, 1, 1], [0, 1, 0], [0, 0, 0]], shade: 0.82 },
-      { n: [0, 1, 0], v: [[0, 1, 1], [1, 1, 1], [1, 1, 0], [0, 1, 0]], shade: 1.0 },
-      { n: [0, -1, 0], v: [[0, 0, 0], [1, 0, 0], [1, 0, 1], [0, 0, 1]], shade: 0.6 },
-      { n: [0, 0, 1], v: [[1, 0, 1], [1, 1, 1], [0, 1, 1], [0, 0, 1]], shade: 0.9 },
-      { n: [0, 0, -1], v: [[0, 0, 0], [0, 1, 0], [1, 1, 0], [1, 0, 0]], shade: 0.9 },
-    ];
-    const { size: n, height: H } = this;
-    const off = n / 2;
-    for (let y = 0; y < H; y++) for (let z = 0; z < n; z++) for (let x = 0; x < n; x++) {
+    const color = new THREE.Color(), rim = new THREE.Color();
+    const n = this.size, off = n / 2;
+    let top = 0;
+    for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) top = Math.max(top, this.groundTop(x, z) + 12);
+    top = Math.min(this.height, top);
+    for (let y = 0; y < top; y++) for (let z = z0; z < z1; z++) for (let x = x0; x < x1; x++) {
       const b = this.blocks[this.idx(x, y, z)];
       if (b === AIR) continue;
       const palette = COLORS[b];
       const base = palette[Math.floor(hash2(x * 7 + y, z * 13 - y, 5) * palette.length)];
       const isFlower = b === FLOWER_RED || b === FLOWER_YELLOW;
-      for (const f of faces) {
+      for (const f of FACES) {
         if (!isFlower && this.isOpaque(this.get(x + f.n[0], y + f.n[1], z + f.n[2]))) continue;
         if (y === 0 && f.n[1] === -1) continue;
         // Herbe : les côtés montrent la terre sous une fine bande verte
@@ -580,27 +918,23 @@ class World {
           let px = v[0], py = v[1], pz = v[2];
           if (isFlower) { px = 0.35 + px * 0.3; pz = 0.35 + pz * 0.3; py = py * 0.45; }
           positions.push(x + px - off, y + py, z + pz - off);
-          normals.push(...f.n);
+          normals.push(f.n[0], f.n[1], f.n[2]);
           // Liseré vert en haut des côtés d'herbe
-          if (b === GRASS && f.n[1] === 0 && v[1] === 1) {
-            const g = new THREE.Color(base).multiplyScalar(f.shade);
-            colors.push(g.r, g.g, g.b);
-          } else colors.push(color.r, color.g, color.b);
+          if (b === GRASS && f.n[1] === 0 && v[1] === 1) { rim.setHex(base).multiplyScalar(f.shade); colors.push(rim.r, rim.g, rim.b); }
+          else colors.push(color.r, color.g, color.b);
         }
         indices.push(vi, vi + 1, vi + 2, vi, vi + 2, vi + 3);
       }
     }
+    if (!positions.length) return null;
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
     geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
     geo.setIndex(indices);
     geo.computeBoundingSphere();
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
-    const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    return mesh;
+    geo.computeBoundingBox();
+    return geo;
   }
 
   buildWater() {
@@ -733,6 +1067,31 @@ function firstModel() {
     extra: (body, { part }) => {
       part([0.56, 0.08, 0.34, 0, 1.0, 0, 0xd9a520]); // ceinture dorée
       part([0.5, 1.0, 0.06, 0, 0.45, -0.19, 0x3a63b8]); // cape
+    },
+  });
+}
+
+// Luna : longs cheveux argentés, tunique lavande, cape violette et collier de lune
+function lunaModel() {
+  return humanModel({
+    shirt: 0xc9b6e4, pants: 0x3b3355, hair: 0xd9dde6, skin: 0xedc4a0,
+    extra: (body, { part }) => {
+      part([0.46, 0.62, 0.1, 0, 1.0, -0.2, 0xd9dde6]); // longs cheveux dans le dos
+      part([0.56, 0.08, 0.34, 0, 1.0, 0, 0x9aa6c2]); // ceinture d'argent
+      part([0.5, 0.95, 0.06, 0, 0.42, -0.27, 0x6a3fa0]); // cape violette
+      part([0.1, 0.1, 0.03, 0, 1.22, 0.165, 0xf4f1d0]); // pendentif
+    },
+  });
+}
+
+// Sola : cheveux noirs en bataille, tunique ocre, cape orange soleil
+function solaModel() {
+  return humanModel({
+    shirt: 0xd9a35a, pants: 0x4a3226, hair: 0x15110e, skin: 0xb98559,
+    extra: (body, { part }) => {
+      part([0.5, 0.08, 0.5, 0, 1.86, 0, 0x15110e]); // mèches
+      part([0.56, 0.08, 0.34, 0, 1.0, 0, 0x7a3b1d]); // ceinture de cuir
+      part([0.5, 1.0, 0.06, 0, 0.45, -0.19, 0xe2671f]); // cape orange
     },
   });
 }
@@ -894,9 +1253,12 @@ class DayNight {
     this.sun = new THREE.DirectionalLight(0xfff2d6, 2.2);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
+    // Les ombres couvrent la zone regardée (et non tout le monde) : plus nettes et moins coûteuses dans un grand monde
     const sc = this.sun.shadow.camera;
-    sc.left = sc.bottom = -worldSize * 0.6; sc.right = sc.top = worldSize * 0.6;
+    this.shadowR = Math.min(worldSize * 0.6, 80);
+    sc.left = sc.bottom = -this.shadowR; sc.right = sc.top = this.shadowR;
     sc.near = 1; sc.far = worldSize * 3;
+    this.focus = new THREE.Vector3();
     this.sun.shadow.bias = -0.0005;
     this.sun.shadow.normalBias = 0.3;
     this.moon = new THREE.DirectionalLight(0x8aa4ff, 0.35);
@@ -961,7 +1323,10 @@ class DayNight {
     const dir = new THREE.Vector3(Math.cos(angle), Math.sin(angle), 0.35).normalize();
     const R = this.radius;
 
-    this.sun.position.copy(dir).multiplyScalar(R);
+    // Le soleil suit le point regardé, par pas d'un bloc pour éviter que les ombres ne scintillent
+    const fx = Math.round(this.focus.x), fz = Math.round(this.focus.z);
+    this.sun.position.copy(dir).multiplyScalar(R).add({ x: fx, y: 0, z: fz });
+    this.sun.target.position.set(fx, 0, fz);
     this.sunMesh.position.copy(dir).multiplyScalar(R * 2.2);
     this.moon.position.copy(dir).multiplyScalar(-R);
     this.moonMesh.position.copy(dir).multiplyScalar(-R * 2.2);
@@ -1360,9 +1725,18 @@ class Life {
     const hut = world.hut;
     // Troupeau du berger près de la cabane, troupeau sauvage ailleurs
     this.addHerd(hut.door.x, hut.door.z + 4, 10, null);
-    const wild = this.randomSpot(rand, (x, z) => Math.hypot(x - hut.door.x, z - hut.door.z) > 45);
+    const k = world.size / 160;
+    const wild = this.randomSpot(rand, (x, z) => Math.hypot(x - hut.door.x, z - hut.door.z) > 45 * k);
     this.addHerd(wild.x, wild.z, 7, null);
-    for (let i = 0; i < 24; i++) {
+    if (k > 1.2) {
+      const wild2 = this.randomSpot(rand, (x, z) => Math.hypot(x - hut.door.x, z - hut.door.z) > 45 * k && Math.hypot(x - wild.x, z - wild.z) > 60);
+      this.addHerd(wild2.x, wild2.z, 6, null);
+      if (k > 1.8) {
+        const wild3 = this.randomSpot(rand, (x, z) => [hut.door, wild, wild2].every((o) => Math.hypot(x - o.x, z - o.z) > 60));
+        this.addHerd(wild3.x, wild3.z, 6, null);
+      }
+    }
+    for (let i = 0; i < Math.round(24 * k * 1.2); i++) {
       const p = this.randomSpot(rand);
       const colors = [0xc8a27a, 0xa58463, 0xe9e2d6, 0x8a7a6a];
       this.entities.push(new Rabbit(this, p.x, p.z, colors[i % colors.length]));
@@ -1422,21 +1796,36 @@ class Life {
     for (let z = 4; z < n - 4; z++) for (let x = 4; x < n - 4; x++) {
       if (!shore(x, z)) continue;
       const d = Math.hypot(x - lx, z - lz);
-      if (d < 20 && (!lake || d < lake.d)) lake = { x: x + 0.5, z: z + 0.5, d };
-      if (d > 40 && rand() < 0.01) river = { x: x + 0.5, z: z + 0.5 };
+      if (d < 20 * n / 160 && (!lake || d < lake.d)) lake = { x: x + 0.5, z: z + 0.5, d };
+      if (d > 40 * n / 160 && rand() < 0.01) river = { x: x + 0.5, z: z + 0.5 };
     }
     if (lake) pois.push({ name: 'le lac', x: lake.x, z: lake.z });
     if (river) pois.push({ name: 'la rivière', x: river.x, z: river.z });
     for (let i = 0; i < 400; i++) {
       const x = 10 + Math.floor(rand() * (n - 20)), z = 10 + Math.floor(rand() * (n - 20));
       const h = w.standHeight(x, z);
-      if (h !== null && h > best && h < 22 && main(x, z)) best = h, pois.hill = { name: 'la colline', x: x + 0.5, z: z + 0.5 };
+      if (h !== null && h > best && h < 22 && main(x, z) && !w.onMesa(x, z, 6)) best = h, pois.hill = { name: 'la colline', x: x + 0.5, z: z + 0.5 };
     }
     if (pois.hill) pois.push(pois.hill);
     if (w.hut) pois.push({ name: 'la cabane du berger', x: w.hut.door.x + 0.5, z: w.hut.door.z + 2.5 });
+    // Formations rocheuses : arches, aiguilles, grands rochers, plateaux (atteignables à pied)
+    const NAMES = {
+      arche: ["l'arche de pierre", 'la grande arche', "l'arche moussue", "l'arche du vent"],
+      aiguilles: ['les aiguilles', 'les aiguilles grises', 'les dents de pierre', 'les piliers'],
+      rochers: ['les grands rochers', 'le chaos de pierres'],
+      plateau: ['le plateau', 'le haut plateau'],
+    };
+    const count = {};
+    const marks = [...w.landmarks, ...(w.mesas || []).map((m) => ({ type: 'plateau', x: m.x, z: m.z }))];
+    for (const m of marks) {
+      const i = count[m.type] = (count[m.type] || 0) + 1;
+      const name = NAMES[m.type]?.[i - 1];
+      const p = name && w.nearestStandable(m.x, m.z, 10, w.mainRegion);
+      if (p) pois.push({ name, x: p.x, z: p.z });
+    }
     // Prairies : chacune porte un nom différent (avant, elles s'appelaient toutes pareil et se confondaient)
-    const meadowNames = ['un coin de prairie', 'la prairie aux lapins', 'le grand pré', 'la clairière'];
-    for (let i = 0; i < 4; i++) {
+    const meadowNames = ['un coin de prairie', 'la prairie aux lapins', 'le grand pré', 'la clairière', 'le pré des vents', 'la combe verte', 'la plaine haute', 'le pré du couchant'];
+    for (let i = 0; i < (n > 300 ? 8 : n > 200 ? 6 : 4); i++) {
       const x = 12 + rand() * (n - 24), z = 12 + rand() * (n - 24);
       if (main(x, z)) pois.push({ name: meadowNames[i], x: Math.floor(x) + 0.5, z: Math.floor(z) + 0.5 });
     }
@@ -1511,7 +1900,7 @@ const creationName = (m) => MAKE_NAMES[m] || m;
 // Où pousse chaque matériau
 const SPAWN = [
   ['branche', 45, (w, x, z, h) => w.get(x, h, z) === GRASS && near(w, x, z, 2, (a, b) => w.get(a, w.surfaceHeight(a, b) + 1, b) === WOOD)],
-  ['pierre', 35, (w, x, z, h) => (w.get(x, h, z) === STONE && h < 20) || (w.get(x, h, z) === SAND)],
+  ['pierre', 35, (w, x, z, h) => (w.get(x, h, z) === STONE && h < 20) || (w.get(x, h, z) === SAND) || (w.rockyAt(x, z) && h < 20)],
   ['silex', 10, (w, x, z, h) => w.get(x, h, z) === STONE && h < 22],
   ['fibres', 30, (w, x, z, h) => w.get(x, h, z) === GRASS && near(w, x, z, 3, (a, b) => w.isWater(a, b))],
   ['argile', 16, (w, x, z, h) => w.get(x, h, z) === SAND && near(w, x, z, 1, (a, b) => w.isWater(a, b))],
@@ -1536,13 +1925,17 @@ class Items {
     this.structures = [];
     const rand = mulberry32(seed * 7 + 11);
     let id = 1;
-    for (const [type, count, ok] of SPAWN) {
+    const area = (world.size / 160) ** 2; // plus de matériaux dans un plus grand monde
+    const used = new Set();
+    for (const [type, base, ok] of SPAWN) {
+      const count = Math.round(base * area);
       let placed = 0;
-      for (let tries = 0; tries < 6000 && placed < count; tries++) {
+      for (let tries = 0; tries < 6000 * area && placed < count; tries++) {
         const x = 3 + Math.floor(rand() * (world.size - 6)), z = 3 + Math.floor(rand() * (world.size - 6));
         const h = world.surfaceHeight(x, z);
         if (world.standHeight(x, z) !== h || h < world.waterLevel || world.get(x, h + 1, z)) continue;
-        if (!ok(world, x, z, h) || this.list.some((i) => i.x === x + 0.5 && i.z === z + 0.5)) continue;
+        if (used.has(z * world.size + x) || !ok(world, x, z, h)) continue;
+        used.add(z * world.size + x);
         this.list.push(this.makeItem(id++, type, x + 0.5, z + 0.5, h + 1, rand));
         placed++;
       }
@@ -1569,6 +1962,12 @@ class Items {
     item.taken = true;
     item.mesh.visible = false;
     item.back = this.life.sky.hours() + 36; // repousse au bout d'un jour et demi
+  }
+
+  // Les petits objets loin du regard ne sont pas dessinés (ils restent dans le monde)
+  cull(fx, fz, r = 110) {
+    const off = this.world.size / 2;
+    for (const i of this.list) i.mesh.visible = !i.taken && Math.abs(i.x - off - fx) < r && Math.abs(i.z - off - fz) < r;
   }
 
   update() {
@@ -1639,8 +2038,8 @@ function craft(first, a, b) {
       return { ok: false, partial: true, text: `L'idée semble bonne, mais il te manque ${n - count(t)} ${t}${n - count(t) > 1 ? 's' : ''}.` };
     }
   }
-  if (r.make === 'feu') { remove('branche', 2); first.life.items.build('feu', first.x + Math.sin(first.heading) * 1.6, first.z + Math.cos(first.heading) * 1.6); return { ok: true, make: 'feu', text: 'Tu frappes le silex contre la pierre. Une étincelle tombe sur les branches... Une flamme naît ! Tu as fait du feu.' }; }
-  if (r.make === 'abri') { remove('branche', 3); remove('corde'); first.life.items.build('abri', first.x, first.z); return { ok: true, make: 'abri', text: "Tu plantes les branches, tu les lies avec la corde, tu couvres de feuillage : un abri se dresse devant toi." }; }
+  if (r.make === 'feu') { remove('branche', 2); first.life.items.build('feu', first.x + Math.sin(first.heading) * 1.6, first.z + Math.cos(first.heading) * 1.6).owner = first; return { ok: true, make: 'feu', text: 'Tu frappes le silex contre la pierre. Une étincelle tombe sur les branches... Une flamme naît ! Tu as fait du feu.' }; }
+  if (r.make === 'abri') { remove('branche', 3); remove('corde'); first.life.items.build('abri', first.x, first.z).owner = first; return { ok: true, make: 'abri', text: "Tu plantes les branches, tu les lies avec la corde, tu couvres de feuillage : un abri se dresse devant toi." }; }
   for (const t of r.consume) remove(t);
   inv.push(r.make);
   return { ok: true, make: r.make, text: `Tu assembles ${nomDe(a)} et ${nomDe(b)}... Tu as fabriqué ${creationName(r.make)} !` };
@@ -1670,15 +2069,28 @@ const vowel = (d) => d === 'est' || d === 'ouest';
 const au = (d) => (vowel(d) ? `à l'${d}` : `au ${d}`);
 const versLe = (d) => (vowel(d) ? `vers l'${d}` : `vers le ${d}`);
 
-// Comment First perçoit les autres avant de connaître leur nom
+// Comment une IA perçoit les autres avant de connaître leur nom
 const APPEARANCE = {
   'Aldo le berger': 'un humain au chapeau de paille, avec un bâton',
   'Mira la voyageuse': 'une humaine aux cheveux roux, avec un sac à dos',
+  First: 'un humain à la cape bleue et à la ceinture dorée',
+  Luna: 'une humaine aux longs cheveux argentés, avec une cape violette',
+  Sola: 'un humain aux cheveux noirs, avec une cape orange',
 };
 
+// Accorde un texte au genre de l'IA : « seul{e} » → seul / seule, « {las|lasse} » → las / lasse
+function accord(text, fem) {
+  if (!text || text.indexOf('{') < 0) return text;
+  return text.replace(/\{e\}/g, fem ? 'e' : '').replace(/\{([^{}|]*)\|([^{}]*)\}/g, (m, a, b) => (fem ? b : a));
+}
+
 class First extends Human {
-  constructor(life, x, z) {
-    super(life, { kind: 'Joueur IA', name: 'First', model: firstModel(), x, z });
+  // Une IA du monde : First, et plus tard Luna ou Sola (même corps, même esprit, autre nom)
+  constructor(life, x, z, opts = {}) {
+    super(life, { kind: 'Joueur IA', name: opts.name || 'First', model: opts.model || firstModel(), x, z });
+    this.fem = !!opts.fem;
+    this.storeKey = opts.storeKey || 'vw-first-' + life.world.seed;
+    this.ownsClock = opts.ownsClock ?? true; // seule la sauvegarde de First fait reprendre l'heure du monde
     const n = this.world.size;
     this.seen = new Uint8Array(n * n);
     this.seenCount = 0;
@@ -1700,16 +2112,19 @@ class First extends Human {
   }
 
   // ---------- Mémoire durable (sauvegardée dans le navigateur) ----------
+  acc(text) { return accord(text, this.fem); }
+  setState(state, detail = '') { super.setState(state, this.acc(detail)); }
+
   save() {
     const data = {
-      x: this.x, z: this.z, notes: this.notes, inventory: this.inventory,
-      abris: this.life.items?.structures.filter((s) => s.type === 'abri').map((s) => [s.x, s.z]), history: this.history, met: [...this.met],
+      size: this.world.size, x: this.x, z: this.z, notes: this.notes, inventory: this.inventory,
+      abris: this.life.items?.structures.filter((s) => s.type === 'abri' && s.owner === this).map((s) => [s.x, s.z]), history: this.history, met: [...this.met],
       known: [...this.known.keys()], log: this.log.slice(-40), pendingResult: this.pendingResult,
       seen: btoa(String.fromCharCode(...this.compressSeen())),
       mind: this.mind?.serialize?.(),
       day: this.life.sky.day, time: this.life.sky.time, bornDay: this.bornDay,
     };
-    localStorage.setItem('vw-first-' + this.world.seed, JSON.stringify(data));
+    store.set(this.storeKey, JSON.stringify(data));
   }
   compressSeen() {
     const out = new Uint8Array(Math.ceil(this.seen.length / 8));
@@ -1717,28 +2132,34 @@ class First extends Human {
     return out;
   }
   load() {
-    const raw = localStorage.getItem('vw-first-' + this.world.seed);
+    const raw = store.get(this.storeKey);
     if (!raw) return false;
     try {
       const d = JSON.parse(raw);
-      if (this.world.standHeight(d.x, d.z) !== null) { this.x = d.x; this.z = d.z; }
+      // Le monde a changé de taille depuis la dernière visite : le terrain est nouveau.
+      // L'IA garde tout ce qu'elle sait (caractère, savoir, liens, inventions, objets), mais plus ses repères sur la carte.
+      const grew = (d.size || 160) !== this.world.size;
+      if (!grew && this.world.standHeight(d.x, d.z) !== null) { this.x = d.x; this.z = d.z; }
       this.unstick(true); // s'il était resté sur un îlot ou dans un recoin, il regagne la grande terre
       this.inventory = d.inventory || [];
-      this.savedAbris = d.abris || [];
+      this.savedAbris = grew ? [] : d.abris || [];
       this.notes = d.notes || []; this.history = d.history || []; this.met = new Set(d.met || []);
-      for (const name of d.known || []) { const p = this.life.pois.find((q) => q.name === name); if (p) this.known.set(name, p); }
+      if (!grew) for (const name of d.known || []) { const p = this.life.pois.find((q) => q.name === name); if (p) this.known.set(name, p); }
       this.log = d.log || []; this.pendingResult = d.pendingResult || this.pendingResult;
       this.savedMind = d.mind || null;
+      if (grew && this.savedMind) { this.savedMind = { ...this.savedMind, places: [], visited: [], lastSeen: {} }; this.worldGrew = true; }
       // Le temps du monde reprend là où il s'était arrêté
-      if (Number.isFinite(d.day)) { this.life.sky.day = d.day; this.life.sky.time = d.time ?? this.life.sky.time; }
+      if (this.ownsClock && Number.isFinite(d.day)) { this.life.sky.day = d.day; this.life.sky.time = d.time ?? this.life.sky.time; }
       this.bornDay = Number.isFinite(d.bornDay) ? d.bornDay : 0;
-      const bits = Uint8Array.from(atob(d.seen || ''), (c) => c.charCodeAt(0));
-      this.seenCount = 0;
-      for (let i = 0; i < this.seen.length; i++) { this.seen[i] = (bits[i >> 3] >> (i & 7)) & 1; this.seenCount += this.seen[i]; }
+      if (!grew) {
+        const bits = Uint8Array.from(atob(d.seen || ''), (c) => c.charCodeAt(0));
+        this.seenCount = 0;
+        for (let i = 0; i < this.seen.length; i++) { this.seen[i] = (bits[i >> 3] >> (i & 7)) & 1; this.seenCount += this.seen[i]; }
+      }
       return true;
     } catch { return false; }
   }
-  forget() { localStorage.removeItem('vw-first-' + this.world.seed); }
+  forget() { store.remove(this.storeKey); }
 
   // ---------- Perception ----------
   markSeen(r = 10) {
@@ -1773,6 +2194,8 @@ class First extends Human {
     if (x < 1 || z < 1 || x >= w.size - 1 || z >= w.size - 1) return 'la limite du monde';
     if (w.isWater(x, z)) return 'de l\'eau';
     const h = w.surfaceHeight(x, z), top = w.get(x, h, z);
+    const rock = w.rockTop[z * w.size + x];
+    if (rock > h + 1) return w.get(x, h + 1, z) === 0 && w.get(x, h + 2, z) === 0 ? 'une arche de pierre' : rock - h >= 6 ? 'de hautes aiguilles de roche' : w.get(x, rock, z) === MOSS ? 'de gros rochers moussus' : 'de gros rochers';
     for (let y = h + 1; y < h + 9; y++) {
       const b = w.get(x, y, z);
       if (b === WOOD || b === LEAVES) return 'des arbres';
@@ -1830,6 +2253,7 @@ class First extends Human {
 
   // ---------- Actions ----------
   finish(result, effect = {}) {
+    result = this.acc(result);
     const a = this.action;
     this.history.push({ time: this.life.sky.clock(), action: a?.label || '', result });
     if (this.history.length > 12) this.history.shift();
@@ -1991,6 +2415,13 @@ class First extends Human {
   update(dt) {
     super.update(dt);
     if ((this.seenTick += dt) > 0.5) { this.seenTick = 0; this.markSeen(); this.discover(); this.unstick(); }
+    // Quand une autre IA lui parle, elle s'arrête un instant pour l'écouter
+    if (this.talkTimer > 0) {
+      this.talkTimer -= dt;
+      if (this.talkWith) this.heading = Math.atan2(this.talkWith.x - this.x, this.talkWith.z - this.z);
+      if (this.bubbleTimer > 0) { this.bubbleTimer -= dt; this.bubble.visible = this.bubbleTimer > 0; }
+      return this.animate(dt);
+    }
     const a = this.action;
     if (a) {
       a.t += dt;
@@ -1999,7 +2430,7 @@ class First extends Human {
       switch (a.name) {
         case 'marcher':
         case 'aller_vers_lieu':
-          if (this.followPath(2.4, dt)) this.finish(a.place ? `Tu es arrivé : ${a.place.name}.` : 'Tu as fini de marcher.');
+          if (this.followPath(2.4, dt)) this.finish(a.place ? `Tu es arrivé{e} : ${a.place.name}.` : 'Tu as fini de marcher.');
           else if (a.t > (a.limit || 45)) { this.path = null; this.finish('Tu t\'arrêtes, le chemin était trop long.'); }
           break;
         case 'couper': case 'remplir': case 'ramasser': {
@@ -2098,6 +2529,7 @@ class First extends Human {
 
   think(text) {
     if (!text) return;
+    text = this.acc(text);
     this.bubble.userData.setText(text);
     this.bubble.visible = true;
     this.bubbleTimer = 10;
@@ -2108,14 +2540,23 @@ class First extends Human {
     this.heading = Math.atan2(e.x - this.x, e.z - this.z);
     const obj = a.input.objet;
     this.inventory.splice(this.inventory.indexOf(obj), 1);
-    if (e.kind !== 'PNJ') return this.finish(`Tu poses ${nomDe(obj)} devant ${this.beingName(e)}, qui le renifle et s'en va.`, { plaisir: -0.05 });
+    if (e.kind !== 'PNJ' && e.kind !== 'Joueur IA') return this.finish(`Tu poses ${nomDe(obj)} devant ${this.beingName(e)}, qui le renifle et s'en va.`, { plaisir: -0.05 });
     e.talkTimer = 6; e.talkWith = this;
     this.met.add(e.name);
     const short = e.name.split(' ')[0];
+    if (e.kind === 'Joueur IA') {
+      // Entre IA : l'objet change vraiment de mains, et le geste compte
+      const gift = ITEMS[obj]?.tags.includes('cadeau');
+      if (e.inventory.length < 10) e.inventory.push(obj);
+      e.met.add(this.name);
+      e.mind?.received?.(this, obj, gift);
+      const reply = gift ? `${short} rougit presque : « C'est pour moi ? Tu l'as fabriqué toi-même ? Merci, ${this.name}. Je le garderai. »` : `${short} : « Oh, ${nomDe(obj)} ! Merci, ça pourra servir. »`;
+      return this.finish(`Tu offres ${nomDe(obj)} à ${short}. ${reply}`, { social: -0.4, relation: gift ? 0.35 : 0.1, plaisir: gift ? 0.5 : 0.15, cible: e });
+    }
     const reply = ITEMS[obj]?.tags.includes('cadeau')
-      ? (short === 'Mira' ? `Mira ouvre de grands yeux : « C'est toi qui l'as fait ? Il est magnifique ! Merci, First. »` : `Aldo tourne ${nomDe(obj)} entre ses doigts calleux : « Ça alors... Personne ne m'avait jamais rien offert. Merci. »`)
+      ? (short === 'Mira' ? `Mira ouvre de grands yeux : « C'est toi qui l'as fait ? Il est magnifique ! Merci, ${this.name}. »` : `Aldo tourne ${nomDe(obj)} entre ses doigts calleux : « Ça alors... Personne ne m'avait jamais rien offert. Merci. »`)
       : `${short} accepte ${nomDe(obj)} avec un sourire poli.`;
-    e.setState(e.state, `reçoit ${nomDe(obj)} de First`);
+    e.setState(e.state, `reçoit ${nomDe(obj)} de ${this.name}`);
     const gift = ITEMS[obj]?.tags.includes('cadeau');
     return this.finish(`Tu offres ${nomDe(obj)} à ${short}. ${reply}`, { social: -0.4, relation: gift ? 0.35 : 0.08, plaisir: gift ? 0.5 : 0.1, cible: e });
   }
@@ -2134,7 +2575,12 @@ class First extends Human {
       }
       if (e.kind === 'Lapin') return this.finish('Le lapin bondit hors de portée avant que ta main ne le touche.', { plaisir: -0.1, relation: -0.05, cible: e });
       e.talkTimer = 4; e.talkWith = this;
-      return this.finish(`${this.met.has(e.name) ? e.name : 'L\'humain'} recule d'un pas, surpris : « Hé ! On se connaît à peine ! »`, { plaisir: -0.15, relation: -0.12, cible: e });
+      if (e.kind === 'Joueur IA' && (e.mind?.rel[this.name]?.aff || 0) > 0.35) {
+        e.mind?.bond(this, 0.06);
+        return this.finish(`${e.name} se laisse prendre la main et sourit.`, { social: -0.25, plaisir: 0.3, relation: 0.08, cible: e });
+      }
+      if (e.kind === 'Joueur IA') e.mind?.bond(this, -0.08);
+      return this.finish(`${this.met.has(e.name) ? e.name.split(' ')[0] : e.fem ? 'L\'humaine' : 'L\'humain'} recule d'un pas, ${e.fem ? 'surprise' : 'surpris'} : « Hé ! On se connaît à peine ! »`, { plaisir: -0.15, relation: -0.12, cible: e });
     }
     // parler
     const msg = String(a.input.message || '').slice(0, 300);
@@ -2142,10 +2588,10 @@ class First extends Human {
     if (e.kind === 'Mouton') return this.finish('Le mouton te regarde et fait « Bêêê ».', { social: -0.06, plaisir: 0.05, cible: e });
     const before = this.known.size;
     this.annoyed = false; this.heardIdea = null;
-    const asleep = e.state === 'dort';
-    const reply = npcReply(e, msg, this);
+    const asleep = e.state === 'dort' || e.action?.name === 'dormir';
+    const reply = e.kind === 'Joueur IA' ? (e.mind?.answer ? e.mind.answer(this, msg) : `${e.name} te regarde sans répondre.`) : npcReply(e, msg, this);
     e.talkTimer = 6; e.talkWith = this;
-    e.setState(e.state, `parle avec First`);
+    e.setState(e.state, `parle avec ${this.name}`);
     const info = this.known.size - before;
     const effect = asleep ? { social: -0.02, cible: e } : this.annoyed ? { social: -0.1, relation: -0.12, plaisir: -0.2, cible: e } : { social: -0.35, relation: 0.12, plaisir: 0.15, info: info + (this.heardIdea ? 1 : 0), ennui: info || this.heardIdea ? -0.3 : -0.05, cible: e, idee: this.heardIdea };
     return this.finish(`Tu dis : « ${msg} »\n${reply}`, effect);
@@ -2192,7 +2638,7 @@ function npcReply(npc, msg, first) {
     const hut = first.life.pois.find((p) => p.name === 'la cabane du berger');
     if (firstTime) {
       if (hut) first.known.set(hut.name, hut);
-      return `L'humain sourit : « Bonjour, étranger ! Je m'appelle Aldo, je suis le berger de ce troupeau. Ma cabane est par là, ${versLe(dirName(hut.x - npc.x, hut.z - npc.z))}. On ne voit pas souvent de nouveaux visages par ici. D'où viens-tu ? »`;
+      return `L'humain sourit : « Bonjour, {étranger|étrangère} ! Je m'appelle Aldo, je suis le berger de ce troupeau. Ma cabane est par là, ${versLe(dirName(hut.x - npc.x, hut.z - npc.z))}. On ne voit pas souvent de nouveaux visages par ici. D'où viens-tu ? »`;
     }
     if (/mouton|troupeau|bête/.test(m)) {
       const n = first.life.herds[0].members.length;
@@ -2200,7 +2646,7 @@ function npcReply(npc, msg, first) {
     }
     if (/lac|eau|rivière|lieu|endroit|où|monde|explor/.test(m)) {
       const r = revealPlace(first, npc);
-      return r ? `Aldo réfléchit : « Si tu aimes te promener, va voir ${r}. »` : 'Aldo : « Tu as déjà vu tout ce que je connais, voyageur ! »';
+      return r ? `Aldo réfléchit : « Si tu aimes te promener, va voir ${r}. »` : 'Aldo : « Tu as déjà vu tout ce que je connais, {voyageur|voyageuse} ! »';
     }
     if (/nuit|dorm|cabane|maison/.test(m)) return 'Aldo : « Le soir, je rentre dormir dans ma cabane. Les moutons restent dehors, ils n\'ont pas peur de la nuit. »';
     if (/qui es|nom|appelle/.test(m)) return 'Aldo : « Je te l\'ai dit, je suis Aldo, le berger. Et toi, comment t\'appelles-tu ? »';
@@ -2210,7 +2656,7 @@ function npcReply(npc, msg, first) {
   // Mira
   if (firstTime) {
     const a = revealPlace(first, npc), b = revealPlace(first, npc);
-    return `L'humaine lève les yeux : « Salut ! Moi c'est Mira, je parcours ces terres. ${a ? `Tu devrais voir ${a}.` : ''} ${b ? `Et ${b}, ça vaut le détour.` : ''} Tu as l'air nouveau ici. »`;
+    return `L'humaine lève les yeux : « Salut ! Moi c'est Mira, je parcours ces terres. ${a ? `Tu devrais voir ${a}.` : ''} ${b ? `Et ${b}, ça vaut le détour.` : ''} Tu as l'air {nouveau|nouvelle} ici. »`;
   }
   if (/lac|eau|rivière|lieu|endroit|où|colline|monde|explor|voir/.test(m)) {
     const r = revealPlace(first, npc);
@@ -2227,6 +2673,8 @@ const cap1 = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 // ===== brain.js =====
 // Le cerveau de First : à chaque décision, Claude reçoit ce que First perçoit et choisit une action.
+// La bibliothèque Claude n'est chargée que si quelqu'un active ce cerveau payant.
+let Anthropic = null;
 
 // Prix en dollars par million de jetons (entrée, sortie)
 const MODELS = {
@@ -2281,16 +2729,24 @@ class Brain {
   configure({ apiKey, baseURL, model, budget }) {
     if (model) this.model = model;
     if (budget) this.budget = budget;
-    this.client = new Anthropic({
+    this.client = null;
+    this.clientOpts = {
       apiKey: apiKey || 'via-serveur',
       baseURL: baseURL || undefined,
       dangerouslyAllowBrowser: true, // la clé reste dans le navigateur de son propriétaire
       maxRetries: 2,
-    });
+    };
+  }
+
+  async ensureClient() {
+    if (this.client) return this.client;
+    if (!Anthropic) Anthropic = (await import('@anthropic-ai/sdk')).default;
+    this.client = new Anthropic(this.clientOpts);
+    return this.client;
   }
 
   start() {
-    if (!this.client) return;
+    if (!this.clientOpts) return;
     this.running = true;
     this.status = 'First est éveillé.';
     if (this.first.state === 'attend son réveil') this.first.setState('attend', 'se réveille');
@@ -2321,6 +2777,7 @@ class Brain {
     f.setState('réfléchit');
     this.onUpdate();
     try {
+      try { await this.ensureClient(); } catch { this.stop('Impossible de charger la bibliothèque Claude (réseau bloqué ?).'); f.setState('attend'); return; }
       const params = {
         model: this.model,
         max_tokens: 4000,
@@ -2360,7 +2817,8 @@ class Brain {
       this.cooldown = Math.max(this.cooldown, 2);
     } catch (err) {
       f.setState('attend');
-      if (err instanceof Anthropic.AuthenticationError) this.stop('Clé API refusée. Vérifie-la dans le panneau.');
+      if (!Anthropic) { this.status = `Erreur : ${err.message}`; this.cooldown = 20; }
+      else if (err instanceof Anthropic.AuthenticationError) this.stop('Clé API refusée. Vérifie-la dans le panneau.');
       else if (err instanceof Anthropic.PermissionDeniedError) this.stop('Cette clé n\'a pas accès à ce modèle.');
       else if (err instanceof Anthropic.RateLimitError) { this.status = 'Trop de requêtes, First patiente 30 s.'; this.cooldown = 30; }
       else if (err instanceof Anthropic.APIConnectionError) { this.status = 'Connexion impossible à l\'API, nouvel essai dans 15 s.'; this.cooldown = 15; }
@@ -2394,6 +2852,9 @@ const NEED_TAGS = {
 };
 
 const NEEDS = ['faim', 'soif', 'fatigue', 'solitude', 'ennui', 'peur'];
+// Une « personne » : un PNJ ou une autre IA (First, Luna, Sola)
+const isPerson = (e) => e.kind === 'PNJ' || e.kind === 'Joueur IA';
+const idOf = (e) => (isPerson(e) ? e.name : e.kind.toLowerCase());
 const RDIRS = DIRECTIONS.map((_, i) => { const a = (i * Math.PI) / 4; return [Math.sin(a), -Math.cos(a)]; });
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const clamp01 = (v) => Math.max(0, Math.min(1, v));
@@ -2409,12 +2870,12 @@ const PRIORS = {
 };
 
 const FEEL = {
-  faim: [["J'ai un petit creux.", "Je mangerais bien quelque chose."], ['Mon ventre gargouille.', "La faim me tenaille."], ["J'ai terriblement faim.", 'Je suis affamé, il faut que je mange.']],
+  faim: [["J'ai un petit creux.", "Je mangerais bien quelque chose."], ['Mon ventre gargouille.', "La faim me tenaille."], ["J'ai terriblement faim.", 'Je suis affamé{e}, il faut que je mange.']],
   soif: [["J'ai un peu soif.", "Un peu d'eau me ferait du bien."], ['Ma gorge est sèche.', "J'ai soif."], ['Je meurs de soif.', "Il me faut de l'eau, vite."]],
-  fatigue: [['Je commence à fatiguer.', 'Je bâille.'], ['Mes jambes sont lourdes.', 'Je suis las.'], ['Je tombe de sommeil.', 'Je ne tiens plus debout.']],
-  solitude: [["Je suis un peu seul.", "Personne autour de moi..."], ["J'aimerais voir quelqu'un.", 'Il me manque une présence.'], ['La solitude me pèse.', "Je me sens si seul dans ce monde."]],
+  fatigue: [['Je commence à fatiguer.', 'Je bâille.'], ['Mes jambes sont lourdes.', 'Je suis {las|lasse}.'], ['Je tombe de sommeil.', 'Je ne tiens plus debout.']],
+  solitude: [["Je suis un peu seul{e}.", "Personne autour de moi..."], ["J'aimerais voir quelqu'un.", 'Il me manque une présence.'], ['La solitude me pèse.', "Je me sens si seul{e} dans ce monde."]],
   ennui: [["Qu'y a-t-il d'autre à voir ?", "J'ai envie de nouveauté."], ["Je m'ennuie un peu.", 'Je tourne en rond.'], ["Il me faut de l'inconnu.", "Je n'en peux plus de ce paysage."]],
-  peur: [['Le noir me rend nerveux.', "Il fait sombre..."], ["Chaque bruit me fait sursauter.", "Je n'aime pas cette obscurité."], ["J'ai peur, seul dans la nuit.", 'La nuit me terrifie.']],
+  peur: [['Le noir me rend {nerveux|nerveuse}.', "Il fait sombre..."], ["Chaque bruit me fait sursauter.", "Je n'aime pas cette obscurité."], ["J'ai peur, seul{e} dans la nuit.", 'La nuit me terrifie.']],
 };
 
 // Ce que First retient d'une expérience, en mots
@@ -2432,7 +2893,7 @@ const FACTS = {
   'dormir:troupeau': ['Les moutons tiennent chaud la nuit.', null],
   'dormir:compagnie': ["On dort mieux quand quelqu'un est près de soi.", null],
   'dormir:cabane': ["Dormir contre la cabane d'Aldo, c'est rassurant.", "Aldo n'aime pas que je dorme chez lui."],
-  'dormir:dehors': [null, "Dormir seul à découvert, c'est inquiétant."],
+  'dormir:dehors': [null, "Dormir seul{e} à découvert, c'est inquiétant."],
   'dormir:abri': ['Mon abri me protège la nuit.', null],
   boire_bol: ['Avec mon bol, je peux boire loin de la rivière.', null],
 };
@@ -2441,7 +2902,7 @@ const AVERSION = {
   'manger:herbe': "L'herbe ? Non, ça ne nourrit rien.",
   'approcher:lapin': 'Inutile de poursuivre les lapins, ils fuient toujours.',
   'caresser:lapin': 'Les lapins ne se laissent pas caresser, je le sais maintenant.',
-  'dormir:dehors': "Je n'ai pas envie de dormir seul à découvert.",
+  'dormir:dehors': "Je n'ai pas envie de dormir seul{e} à découvert.",
 };
 
 class Mind {
@@ -2450,7 +2911,7 @@ class Mind {
     this.onUpdate = onUpdate || (() => {});
     this.running = false; this.busy = false;
     this.decisions = 0; this.cost = 0;
-    this.status = 'First attend son réveil.';
+    this.status = `${first.name} attend son réveil.`;
     this.lastThought = '';
     this.cooldown = 0;
     this.lastH = null;
@@ -2478,11 +2939,120 @@ class Mind {
     this.current = null;
     first.onFinish = (a, result, effect) => this.onFinish(a, result, effect);
     if (first.savedMind) this.restore(first.savedMind);
+    if (first.worldGrew) {
+      this.remember("Le monde s'est agrandi pendant mon sommeil. Plus rien n'est à sa place... Il faut tout réexplorer.", 0);
+      this.note('Le monde a changé de taille : je dois redécouvrir les lieux.');
+      this.needs.ennui = 0.8;
+    }
+  }
+
+  // ---------- Entre IA : écouter, répondre, transmettre ce qu'on sait ----------
+  // Une autre IA (speaker) lui parle : la réponse vient de son propre vécu
+  answer(speaker, msg) {
+    const me = this.first, m = msg.toLowerCase(), name = me.name;
+    const g = (a, b) => (me.fem ? b : a);
+    const firstTime = !speaker.met.has(name);
+    speaker.met.add(name); me.met.add(speaker.name);
+    const h = me.life.sky.hours();
+    if (me.action?.name === 'dormir' || me.state === 'dort') {
+      if (firstTime) speaker.met.delete(name);
+      return `${firstTime ? (me.fem ? "L'humaine" : "L'humain") : name} dort profondément et ne répond pas.`;
+    }
+    if (!firstTime && h - (this.lastTalk?.[speaker.name] ?? -99) < 1.5) {
+      this.lastTalk[speaker.name] = h; speaker.annoyed = true;
+      this.bond(speaker, -0.04);
+      return `${name} soupire : « On vient de parler... Laisse-moi un peu tranquille. »`;
+    }
+    (this.lastTalk ||= {})[speaker.name] = h;
+    this.heard(speaker);
+    if (firstTime) {
+      const days = me.life.sky.day - me.bornDay + 1;
+      this.remember(`J'ai rencontré ${speaker.name}, ${speaker.fem ? 'une autre' : 'un autre'} comme moi.`, 0.5);
+      this.note(`Rencontre : ${speaker.name}.`);
+      return `${g("L'humain", "L'humaine")} te regarde, ${g('surpris', 'surprise')} : « Bonjour ! Je m'appelle ${name}. Je suis ${g('arrivé', 'arrivée')} dans ce monde il y a ${days} jour${days > 1 ? 's' : ''}... Toi aussi, tu viens d'ailleurs ? »`;
+    }
+    // Ce qu'on fait avec un objet : il partage ce qu'il a réussi ou entendu
+    const asked = Object.keys(ITEMS).find((t) => m.includes(t)) || (/feu/.test(m) ? 'silex' : null);
+    if (asked && /faire|sert|utiliser|comment|feu|fabriqu/.test(m)) {
+      const inv = this.inventions.find((x) => x.how.split('+').includes(asked));
+      const idea = !inv && Object.entries(this.ideas).find(([k, i]) => !i.failed && RECIPES[k] && k.split('+').includes(asked));
+      const k = inv?.how || idea?.[0];
+      if (k && RECIPES[k]) {
+        speaker.heardIdea = { key: k, from: name, text: RECIPES[k].idee };
+        return inv ? `${name} sourit : « J'ai déjà réussi ! ${RECIPES[k].idee} »` : `${name} : « Je n'ai pas encore essayé, mais on m'a dit : ${RECIPES[k].idee.charAt(0).toLowerCase() + RECIPES[k].idee.slice(1)} »`;
+      }
+      return `${name} hausse les épaules : « ${cap(nomDe(asked))} ? Aucune idée. Si tu trouves, dis-le-moi ! »`;
+    }
+    // Des lieux : il en confie un que l'autre ne connaît pas
+    if (/lac|eau|rivière|lieu|endroit|où|colline|monde|explor|voir/.test(m) && !/dors/.test(m)) {
+      const unknown = [...me.known.values()].filter((p) => !speaker.known.has(p.name) && speaker.canReach(p.x, p.z, 8));
+      if (unknown.length) {
+        const p = pick(unknown), d = Math.round(Math.hypot(p.x - me.x, p.z - me.z));
+        speaker.known.set(p.name, { name: p.name, x: p.x, z: p.z, from: name });
+        return `${name} : « Je connais ${p.name}${p.personal ? ` (c'est moi qui l'ai appelé comme ça)` : ''}, à environ ${d} blocs ${versLe(dirName(p.x - me.x, p.z - me.z))}. »`;
+      }
+      return `${name} : « Tu connais déjà tous mes coins. Il faudra explorer plus loin ! »`;
+    }
+    // Ce qui se mange : il transmet son expérience
+    if (/mange|faim/.test(m)) {
+      const good = ['fleur rouge', 'feuilles'].find((f) => (this.K[`manger:${f}`]?.v || 0) > 0.15 && this.K[`manger:${f}`].n >= 1);
+      const bad = ['fleur jaune', 'herbe'].find((f) => (this.K[`manger:${f}`]?.v || 0) < -0.05);
+      if (good) speaker.mind?.hearsay?.(`manger:${good}`, 1, name);
+      if (bad) speaker.mind?.hearsay?.(`manger:${bad}`, -1, name);
+      if (good || bad) return `${name} : « ${good ? `${good === 'feuilles' ? 'Les feuilles des arbres' : 'Les fleurs rouges'}, c'est bon.` : ''} ${bad ? `Mais évite ${bad === 'herbe' ? "l'herbe, ça ne nourrit rien" : 'les fleurs jaunes, elles rendent malade'}.` : ''} »`.replace('«  ', '« ').replace('  »', ' »');
+      return `${name} : « Je ne sais pas encore, je goûte un peu de tout... »`;
+    }
+    // La nuit : où il dort le mieux
+    if (/nuit|dors|peur/.test(m)) {
+      const best = ['feu', 'abri', 'troupeau', 'compagnie', 'cabane'].map((c) => [c, this.K[`dormir:${c}`]?.v ?? -9]).sort((a, b) => b[1] - a[1])[0];
+      if (best[1] > 0) {
+        speaker.mind?.hearsay?.(`dormir:${best[0]}`, 1, name);
+        return `${name} : « ${{ feu: "Près d'un feu, on dort sans crainte.", abri: "Je me suis fait un abri de branches, j'y dors bien.", troupeau: 'Au milieu des moutons, il fait chaud.', compagnie: "Près de quelqu'un, on se sent moins seul.", cabane: "Contre la cabane d'Aldo... s'il t'apprécie." }[best[0]]} »`;
+      }
+      return `${name} : « Moi aussi, la nuit m'inquiète. Je n'ai pas encore trouvé de bon coin. »`;
+    }
+    // Un fait qu'il a appris : il compare avec son vécu, ou le retient
+    const told = Object.entries(FACTS).find(([, t]) => t.some((x) => x && m.includes(x.toLowerCase().replace(/\.$/, '').slice(0, 25))));
+    if (told) {
+      const [key, texts] = told, sign = texts[0] && m.includes(texts[0].toLowerCase().slice(0, 25)) ? 1 : -1;
+      const mine = this.K[key];
+      if (mine && mine.n >= 1 && Math.sign(mine.v) !== sign && Math.abs(mine.v) > 0.1) return `${name} fronce les sourcils : « Ah bon ? Ce n'est pas ce que j'ai vécu, moi. »`;
+      if (mine && mine.n >= 1) return `${name} hoche la tête : « Moi aussi, je l'ai remarqué ! »`;
+      this.hearsay(key, sign, speaker.name);
+      return `${name} : « Bon à savoir, merci ! Je m'en souviendrai. »`;
+    }
+    // Sinon : il dit simplement comment il va
+    const top = NEEDS.map((k) => [k, this.urgency(k)]).sort((a, b) => b[1] - a[1])[0][0];
+    const mood = this.needs[top] > 0.5 ? me.acc(pick(FEEL[top][this.needs[top] > 0.8 ? 2 : 1])) : this.humeur > 0.2 ? 'Je me sens bien, aujourd\'hui.' : 'Ça va, ça va.';
+    const ask = pick(['Et toi, comment vas-tu ?', "Qu'as-tu découvert, toi ?", 'On fait un bout de chemin ensemble ?', 'Ce monde est étrange, tu ne trouves pas ?']);
+    return `${name} : « ${mood} ${ask} »`;
+  }
+
+  // Quelqu'un lui a parlé : ça compte, même s'il ne l'a pas cherché
+  heard(speaker) {
+    this.needs.solitude = clamp01(this.needs.solitude - 0.25);
+    this.needs.ennui = clamp01(this.needs.ennui - 0.05);
+    this.bond(speaker, 0.08);
+  }
+  // On lui a offert quelque chose
+  received(giver, obj, gift) {
+    this.needs.solitude = clamp01(this.needs.solitude - 0.3);
+    this.bond(giver, gift ? 0.3 : 0.1);
+    this.remember(`${giver.name} m'a offert ${nomDe(obj)}.`, gift ? 0.6 : 0.3);
+    this.note(`Cadeau de ${giver.name} : ${nomDe(obj)}.`);
+  }
+  // Un savoir transmis par un autre : il compte un peu, jusqu'à ce que sa propre expérience le confirme ou le contredise
+  hearsay(key, sign, from) {
+    const kn = this.K[key];
+    if (kn && kn.n >= 1) return;
+    this.K[key] = { n: 0.5, v: 0.25 * sign, relief: kn?.relief || {} };
+    const fact = FACTS[key]?.[sign > 0 ? 0 : 1];
+    if (fact) this.note(`${from.split(' ')[0]} m'a dit : ${fact.charAt(0).toLowerCase() + fact.slice(1)}`);
   }
 
   // ---------- Cycle de vie ----------
-  start() { this.running = true; this.status = 'First est éveillé.'; this.onUpdate(); }
-  stop(reason = 'First est en pause.') { this.running = false; this.status = reason; this.onUpdate(); }
+  start() { this.running = true; this.status = this.first.acc(`${this.first.name} est éveillé{e}.`); this.onUpdate(); }
+  stop(reason = `${this.first.name} est en pause.`) { this.running = false; this.status = reason; this.onUpdate(); }
 
   tick(dt) {
     const f = this.first, sky = f.life.sky;
@@ -2493,7 +3063,7 @@ class Mind {
     if (this.running && dh > 0) this.live(dh);
     this.cooldown -= dt;
     // Repère les PNJ qu'il voit
-    for (const e of f.life.entities) if (e.kind === 'PNJ' && f.met.has(e.name) && f.dist(e) < 20) this.lastSeen[e.name] = { x: e.x, z: e.z, h };
+    for (const e of f.life.entities) if (e !== f && isPerson(e) && f.met.has(e.name) && f.dist(e) < 20) this.lastSeen[e.name] = { x: e.x, z: e.z, h };
     // Voir le feu de Mira dans la nuit l'intrigue
     if (this.running && !this.inspiredFire) {
       const mira = f.life.entities.find((e) => e.name?.startsWith('Mira'));
@@ -2507,7 +3077,7 @@ class Mind {
     // Interrompt une marche si un inconnu apparaît (une fois par heure et par inconnu, et seulement s'il peut le rejoindre :
     // avant, un inconnu sur l'autre rive l'arrêtait à chaque pas, et First ne bougeait plus)
     if (this.running && f.action && ['marcher', 'aller_vers_lieu'].includes(f.action.name)) {
-      const stranger = f.life.entities.find((e) => e.kind === 'PNJ' && e.state !== 'dort' && !f.met.has(e.name) && f.dist(e) < 12
+      const stranger = f.life.entities.find((e) => e !== f && isPerson(e) && e.state !== 'dort' && !f.met.has(e.name) && f.dist(e) < 12
         && !(h - (this.interrupted?.[e.name] ?? -99) < 1) && f.canReach(e.x, e.z));
       if (stranger) { (this.interrupted ||= {})[stranger.name] = h; f.path = null; f.finish("Tu t'arrêtes : quelqu'un est en vue."); }
     }
@@ -2536,7 +3106,7 @@ class Mind {
     if (f.action && f.action.name !== 'dormir') { f.path = null; f.finish('Tu t\'arrêtes net.'); }
     this.needs.ennui = clamp01(this.needs.ennui + 0.3);
     this.remember('Ça fait des heures que je tourne en rond au même endroit. Il faut que je bouge !', -0.2);
-    this.note('Je me suis senti coincé, je suis parti ailleurs.');
+    this.note('Je me suis senti{e} {coincé|coincée}, je suis parti{e} ailleurs.');
     f.think('Je tourne en rond ici depuis des heures. Il faut que je bouge !');
   }
 
@@ -2587,7 +3157,7 @@ class Mind {
       if (e === f) continue;
       const d = f.dist(e);
       if (d > 6) continue;
-      if (e.kind === 'PNJ') c += 1;
+      if (isPerson(e)) c += 1;
       else if (e.kind === 'Mouton') c += 0.25 * (1 + (this.rel.mouton?.aff || 0));
     }
     return c;
@@ -2602,7 +3172,7 @@ class Mind {
     if (life.items?.nearest('feu', x, z, 4)) return 'feu';
     if (life.items?.nearest('abri', x, z, 2.5)) return 'abri';
     if (hut && Math.hypot(hut.door.x - x, hut.door.z - z) < 7) return 'cabane';
-    if (life.entities.some((e) => e.kind === 'PNJ' && near(e, 5))) return 'compagnie';
+    if (life.entities.some((e) => e !== f && isPerson(e) && near(e, 5))) return 'compagnie';
     if (life.entities.filter((e) => e.kind === 'Mouton' && near(e, 6)).length >= 3) return 'troupeau';
     return 'dehors';
   }
@@ -2644,8 +3214,8 @@ class Mind {
     // Dormir, ou chercher un endroit sûr pour la nuit
     if (night) {
       const here = this.shelter();
-      add({ key: `dormir:${here}`, prior: 'dormir', name: 'dormir', input: {}, dist: 0, shelter: here, intent: here === 'dehors' ? (this.first.inventory.includes('couverture') ? 'Je dors ici, enroulé dans ma couverture.' : 'Je vais dormir ici.') : { feu: 'Je dors près du feu.', abri: 'Je dors dans mon abri.', cabane: "Je dors contre la cabane d'Aldo.", compagnie: 'Je dors près de quelqu\'un.', troupeau: 'Je dors au milieu des moutons.' }[here] });
-      const myAbri = f.life.items?.structures.find((st) => st.type === 'abri');
+      add({ key: `dormir:${here}`, prior: 'dormir', name: 'dormir', input: {}, dist: 0, shelter: here, intent: here === 'dehors' ? (this.first.inventory.includes('couverture') ? 'Je dors ici, enroulé{e} dans ma couverture.' : 'Je vais dormir ici.') : { feu: 'Je dors près du feu.', abri: 'Je dors dans mon abri.', cabane: "Je dors contre la cabane d'Aldo.", compagnie: 'Je dors près de quelqu\'un.', troupeau: 'Je dors au milieu des moutons.' }[here] });
+      const myAbri = f.life.items?.structures.find((st) => st.type === 'abri' && st.owner === f);
       if (here !== 'abri' && myAbri && Math.hypot(myAbri.x - f.x, myAbri.z - f.z) < 45 && f.canReach(myAbri.x, myAbri.z, 3)) add({ key: 'rejoindre:abri', prior: 'rejoindre', valueKey: 'dormir:abri', name: 'marcher', input: this.walkToward(myAbri.x, myAbri.z), dist: Math.hypot(myAbri.x - f.x, myAbri.z - f.z), intent: 'Je rentre dormir dans mon abri.' });
       const mira = f.life.entities.find((e) => e.name?.startsWith('Mira'));
       if (here !== 'feu' && mira?.fire?.visible && f.met.has(mira.name) && f.dist(mira) < 45 && f.canReach(mira.x, mira.z))
@@ -2664,11 +3234,11 @@ class Mind {
     let sheepDone = false, rabbitDone = false;
     for (const e of beings) {
       const d = f.dist(e);
-      if (e.kind === 'PNJ') {
+      if (isPerson(e)) {
         const who = f.met.has(e.name) ? e.name : 'inconnu', short = e.name.split(' ')[0];
         if (e.state !== 'dort') add({ key: `parler:${who}`, prior: 'parler', name: 'parler', input: { cible: e.id, message: this.say(e) }, dist: d, being: e,
-          intent: f.met.has(e.name) ? `Je vais parler à ${short}.` : "Quelqu'un ! Je vais le saluer.", curious: 'Qui est cet être qui me ressemble ?' });
-        if (f.met.has(e.name) && e.state !== 'dort') add({ key: `suivre:${e.name}`, prior: 'suivre', name: 'suivre', input: { cible: e.id, secondes: 30 }, dist: d, being: e, intent: `Je vais suivre ${short} un moment, pour voir où il va.`.replace('il va', e.name.startsWith('Mira') ? 'elle va' : 'il va') });
+          intent: f.met.has(e.name) ? `Je vais parler à ${short}.` : `Quelqu'un ! Je vais ${e.fem ? 'la' : 'le'} saluer.`, curious: e.kind === 'Joueur IA' ? `Un être comme moi ? D'où ${e.fem ? 'vient-elle' : 'vient-il'} ?` : 'Qui est cet être qui me ressemble ?' });
+        if (f.met.has(e.name) && e.state !== 'dort') add({ key: `suivre:${e.name}`, prior: 'suivre', name: 'suivre', input: { cible: e.id, secondes: 30 }, dist: d, being: e, intent: `Je vais suivre ${short} un moment, pour voir où il va.`.replace('il va', e.fem ? 'elle va' : 'il va') });
       } else if (e.kind === 'Mouton' && !sheepDone) {
         sheepDone = true;
         add({ key: 'caresser:mouton', prior: 'caresser', name: 'caresser', input: { cible: e.id }, dist: d, being: e, intent: 'Je vais caresser ce mouton.', curious: 'Ces créatures laineuses se laisseraient-elles toucher ?' });
@@ -2680,7 +3250,7 @@ class Mind {
       }
     }
     // Chercher de la compagnie quand personne n'est là
-    if (this.needs.solitude > 0.45 && !beings.some((e) => e.kind === 'PNJ')) {
+    if (this.needs.solitude > 0.45 && !beings.some(isPerson)) {
       const friends = Object.entries(this.lastSeen).filter(([name]) => (this.rel[name]?.aff || 0) > -0.2).sort((a, b) => b[1].h - a[1].h);
       if (friends.length) {
         const [name, p] = friends[0];
@@ -2759,7 +3329,7 @@ class Mind {
     }
     // Offrir un cadeau
     const gift = inv.find((t) => ITEMS[t]?.tags.includes('cadeau'));
-    if (gift) for (const e of f.life.entities) if (e.kind === 'PNJ' && e.state !== 'dort' && f.dist(e) < 20 && f.met.has(e.name) && f.canReach(e.x, e.z))
+    if (gift) for (const e of f.life.entities) if (e !== f && isPerson(e) && e.state !== 'dort' && f.dist(e) < 20 && f.met.has(e.name) && f.canReach(e.x, e.z))
       add({ key: `offrir:${e.name}`, prior: 'offrir', name: 'offrir', input: { cible: e.id, objet: gift }, dist: f.dist(e), being: e, bonus: 0.15, intent: `Je vais offrir ${nomDe(gift)} à ${e.name.split(' ')[0]}.` });
     // Assembler deux objets : c'est là que naissent les créations
     const types = [...new Set(inv)].filter((t) => t !== 'bol plein');
@@ -2834,9 +3404,9 @@ class Mind {
       let use = 0;
       if (m === 'feu') use = night ? 0.5 * (this.urgency('peur') + this.urgency('fatigue')) + 0.2 : 0;
       if (m === 'feu' && f.life.items.nearest('feu', f.x, f.z, 8)) use = 0;
-      if (m === 'abri') use = f.life.items.structures.some((st) => st.type === 'abri' && Math.hypot(st.x - f.x, st.z - f.z) < 40) ? 0 : 0.25 + this.urgency('fatigue');
+      if (m === 'abri') use = f.life.items.structures.some((st) => st.type === 'abri' && st.owner === f && Math.hypot(st.x - f.x, st.z - f.z) < 40) ? 0 : 0.25 + this.urgency('fatigue');
       if (m === 'outil' || m === 'bol' || m === 'couverture') use = has(m) || (m === 'bol' && has('bol plein')) ? 0 : 0.2 + (m === 'bol' ? this.urgency('soif') : 0);
-      if (m === 'corde') use = !has('corde') && !f.life.items.structures.some((st) => st.type === 'abri') ? 0.15 : 0;
+      if (m === 'corde') use = !has('corde') && !f.life.items.structures.some((st) => st.type === 'abri' && st.owner === f) ? 0.15 : 0;
       if (m === 'collier' || m === 'amulette') use = f.inventory.some((t) => ITEMS[t]?.tags.includes('cadeau')) ? 0 : 0.6 * this.urgency('solitude') + 0.05;
       if (use <= 0) return null;
       return { ...base, bonus: use, intent: m === 'feu' ? 'Je sais faire du feu : silex contre pierre, sur des branches.' : `Je sais fabriquer ${creationName(m)}. Allons-y.` };
@@ -2889,7 +3459,7 @@ class Mind {
     return s + rnd(0, 0.12);
   }
 
-  affinity(e) { const id = e.kind === 'PNJ' ? e.name : e.kind.toLowerCase(); return this.rel[id]?.aff || 0; }
+  affinity(e) { return this.rel[idOf(e)]?.aff || 0; }
 
   qualityOf(shelter) {
     const aldo = this.rel['Aldo le berger']?.aff || 0;
@@ -2912,7 +3482,7 @@ class Mind {
     for (const k of NEEDS) n[k] = clamp01(n[k]);
     if (effect.cible && effect.relation) this.bond(effect.cible, effect.relation);
     if (effect.suivi) {
-      const id = effect.suivi.kind === 'PNJ' ? effect.suivi.name : effect.suivi.kind.toLowerCase();
+      const id = idOf(effect.suivi);
       this.bond(effect.suivi, 0.05);
       n.solitude = clamp01(n.solitude - 0.2);
       effect.plaisir = (effect.plaisir || 0) + 0.1 * (1 + (this.rel[id]?.aff || 0));
@@ -2993,14 +3563,14 @@ class Mind {
   }
 
   bond(e, delta) {
-    const id = e.kind === 'PNJ' ? e.name : e.kind.toLowerCase();
+    const id = idOf(e);
     const r = this.rel[id] ||= { aff: 0, fam: 0 };
     const before = r.aff;
     r.aff = Math.max(-1, Math.min(1, r.aff + delta));
     r.fam = Math.min(1, r.fam + 0.08);
-    if (e.kind === 'PNJ') {
-      const short = id.split(' ')[0];
-      if (before < 0.4 && r.aff >= 0.4) { this.remember(`${short} est devenu${short === 'Mira' ? 'e' : ''} mon ami${short === 'Mira' ? 'e' : ''}.`, 0.6); this.note(`${short} est mon ami${short === 'Mira' ? 'e' : ''}.`); }
+    if (isPerson(e)) {
+      const short = id.split(' ')[0], ef = e.fem ? 'e' : '';
+      if (before < 0.4 && r.aff >= 0.4) { this.remember(`${short} est devenu${ef} mon ami${ef}.`, 0.6); this.note(`${short} est mon ami${ef}.`); }
       if (before > -0.2 && r.aff <= -0.2) { this.remember(`Je crois que j'agace ${short}.`, -0.4); this.note(`${short} semble agacé par moi.`); }
     }
   }
@@ -3009,13 +3579,13 @@ class Mind {
     const f = this.first, ctx = this.sleepCtx || 'dehors', q = this.sleepQuality || 0.6;
     const relief = { fatigue: Math.max(0, (this.fatigueAtSleep || 0.5) - this.needs.fatigue), peur: 0 };
     let r = relief.fatigue + (q - 0.7);
-    let text = { feu: 'Nuit paisible, bercé par le crépitement du feu.', compagnie: 'Tu as bien dormi, rassuré par une présence.', troupeau: 'La chaleur des moutons t\'a tenu chaud toute la nuit.', dehors: q < 0.6 ? 'Nuit agitée : chaque bruit t\'a réveillé.' : 'Nuit calme, à la belle étoile.', cabane: '' }[ctx];
+    let text = { feu: 'Nuit paisible, bercé{e} par le crépitement du feu.', compagnie: 'Tu as bien dormi, rassuré{e} par une présence.', troupeau: 'La chaleur des moutons t\'a tenu chaud toute la nuit.', dehors: q < 0.6 ? 'Nuit agitée : chaque bruit t\'a réveillé.' : 'Nuit calme, à la belle étoile.', cabane: '' }[ctx];
     if (ctx === 'cabane') {
       const aldo = f.life.entities.find((e) => e.name?.startsWith('Aldo'));
-      if ((this.rel['Aldo le berger']?.aff || 0) >= 0.25) { text = "Aldo t'a laissé dormir à l'abri de sa cabane. Nuit douce."; if (aldo) this.bond(aldo, 0.05); }
-      else { text = 'Aldo grogne en te trouvant collé à sa cabane : « Ce n\'est pas une auberge, ici ! »'; r -= 0.3; if (aldo) this.bond(aldo, -0.15); }
+      if ((this.rel['Aldo le berger']?.aff || 0) >= 0.25) { text = "Aldo t'a laissé{e} dormir à l'abri de sa cabane. Nuit douce."; if (aldo) this.bond(aldo, 0.05); }
+      else { text = 'Aldo grogne en te trouvant collé{e} à sa cabane : « Ce n\'est pas une auberge, ici ! »'; r -= 0.3; if (aldo) this.bond(aldo, -0.15); }
     }
-    f.pendingResult += '\n' + text;
+    f.pendingResult += '\n' + f.acc(text);
     this.learn(`dormir:${ctx}`, r, relief);
     if (ctx !== 'dehors' || q >= 0.6) { if (ctx === 'dehors' || ctx === 'troupeau') this.makePlace('abri'); }
     this.remember(text, r);
@@ -3075,7 +3645,7 @@ class Mind {
   // ---------- Parler et penser ----------
   say(e) {
     const f = this.first;
-    if (!f.met.has(e.name)) return pick(['Bonjour ! Qui es-tu ?', "Salut... Je viens d'arriver ici. Tu habites ce monde ?", "Bonjour, je m'appelle First. Et toi ?"]);
+    if (!f.met.has(e.name)) return pick(['Bonjour ! Qui es-tu ?', "Salut... Je viens d'arriver ici. Tu habites ce monde ?", `Bonjour, je m'appelle ${f.name}. Et toi ?`]);
     const n = this.needs;
     if (this.inspiredFire && !this.knows('feu') && e.name.startsWith('Mira') && Math.random() < 0.7) return 'Comment fais-tu ton feu ?';
     const mystery = [...new Set(f.inventory)].filter((t) => !ITEMS[t].creation && !Object.keys(this.ideas).some((k) => k.split('+').includes(t)));
@@ -3106,21 +3676,23 @@ class Mind {
       if (kn && kn.v > 0.2 && fact && Math.random() < 0.5) parts.push(fact.replace(/\.$/, ',') + ' je recommence.');
       else parts.push(typeof o.intent === 'string' ? o.intent : 'Allons-y.');
     }
-    if (o.being?.kind === 'PNJ' && f_met(this.first, o.being)) {
+    if (o.being && isPerson(o.being) && f_met(this.first, o.being)) {
       const a = this.affinity(o.being), short = o.being.name.split(' ')[0];
-      if (a > 0.4 && Math.random() < 0.5) parts.push(`${short} est ${short === 'Mira' ? 'une amie' : 'un ami'}.`);
+      if (a > 0.4 && Math.random() < 0.5) parts.push(`${short} est ${o.being.fem ? 'une amie' : 'un ami'}.`);
       else if (a < -0.15 && Math.random() < 0.5) parts.push(`${short} n'a pas l'air de m'apprécier...`);
     }
     return parts.join(' ');
   }
 
   remember(text, valence) {
+    text = this.first.acc(text);
     this.memories.push({ h: Math.round(this.first.life.sky.hours()), text, valence });
     if (this.memories.length > 30) this.memories.shift();
     this.first.setState(this.first.state, text);
   }
   note(text) {
     const f = this.first;
+    text = f.acc(text);
     f.notes.push(`${f.life.sky.clock()} ${text}`);
     if (f.notes.length > 20) f.notes.shift();
   }
@@ -3130,27 +3702,28 @@ class Mind {
     const bar = (v) => '▰'.repeat(Math.round(v * 8)) + '▱'.repeat(8 - Math.round(v * 8));
     const t = this.traits, lvl = (v) => (v > 1.2 ? 'très ' : v < 0.8 ? 'peu ' : '');
     const lines = [];
-    lines.push(`Caractère : ${lvl(t.curiosite)}curieux, ${lvl(t.sociabilite)}sociable, ${lvl(t.prudence)}prudent, ${lvl(t.gourmandise)}gourmand`);
+    lines.push(`Caractère : ${lvl(t.curiosite)}{curieux|curieuse}, ${lvl(t.sociabilite)}sociable, ${lvl(t.prudence)}prudent{e}, ${lvl(t.gourmandise)}gourmand{e}`);
     lines.push('');
     for (const k of NEEDS) lines.push(`${cap(k).padEnd(9, ' ')} ${bar(this.needs[k])}`);
     if (this.malaise > 0.05) lines.push(`Malaise    ${bar(clamp01(this.malaise))}`);
-    lines.push(`Humeur : ${this.humeur > 0.3 ? 'joyeux' : this.humeur > 0 ? 'serein' : this.humeur > -0.3 ? 'morose' : 'mal en point'}`);
-    if (this.facts.length) lines.push('', 'Ce qu\'il a appris :', ...this.facts.slice(-8).map((x) => '• ' + x));
+    lines.push(`Humeur : ${this.humeur > 0.3 ? '{joyeux|joyeuse}' : this.humeur > 0 ? 'serein{e}' : this.humeur > -0.3 ? 'morose' : 'mal en point'}`);
+    if (this.facts.length) lines.push('', 'Ce qu\'{il|elle} a appris :', ...this.facts.slice(-8).map((x) => '• ' + x));
     const rels = Object.entries(this.rel).filter(([, r]) => r.fam > 0);
     if (rels.length) {
-      const label = (a) => (a > 0.4 ? 'ami' : a > 0.1 ? 'apprécie' : a < -0.2 ? 'méfiance' : 'neutre');
-      lines.push('', 'Liens :', ...rels.map(([id, r]) => `• ${id === 'mouton' ? 'les moutons' : id === 'lapin' ? 'les lapins' : id} : ${label(r.aff)} (${r.aff.toFixed(2)})`));
+      const fem = (id) => this.first.life.entities.find((e) => e.name === id)?.fem;
+      const label = (a, id) => (a > 0.4 ? (fem(id) ? 'amie' : 'ami') : a > 0.1 ? 'apprécie' : a < -0.2 ? 'méfiance' : 'neutre');
+      lines.push('', 'Liens :', ...rels.map(([id, r]) => `• ${id === 'mouton' ? 'les moutons' : id === 'lapin' ? 'les lapins' : id} : ${label(r.aff, id)} (${r.aff.toFixed(2)})`));
     }
     if (this.places.length) lines.push('', 'Ses lieux :', ...this.places.map((p) => '• ' + p.name));
     const inv = this.first.inventory;
     if (inv.length) {
       const c = {}; for (const t of inv) c[t] = (c[t] || 0) + 1;
-      lines.push('', `Il porte (${inv.length}/10) :`, '• ' + Object.entries(c).map(([t, n]) => (n > 1 ? `${n} × ${t}` : t)).join(', '));
+      lines.push('', `{Il|Elle} porte (${inv.length}/10) :`, '• ' + Object.entries(c).map(([t, n]) => (n > 1 ? `${n} × ${t}` : t)).join(', '));
     }
     if (this.inventions.length) lines.push('', 'Ses inventions :', ...this.inventions.map((x) => `• ${creationName(x.make)} (${x.how.replace('+', ' + ')}), jour ${x.day - this.first.bornDay + 1}`));
     const open = Object.entries(this.ideas).filter(([, i]) => !i.done && !i.failed);
     if (open.length) lines.push('', 'Ses idées à essayer :', ...open.map(([k, i]) => `• ${k.replace('+', ' + ')} (${i.from === 'moi' ? 'intuition' : 'conseil de ' + i.from})`));
-    return lines.join('\n');
+    return this.first.acc(lines.join('\n'));
   }
 
   serialize() {
@@ -3167,10 +3740,92 @@ class Mind {
 
 function f_met(first, e) { return first.met.has(e.name); }
 
+// ===== view.js =====
+// Vue à la première personne : l'observateur voit le monde par les yeux d'une IA (First, Luna ou Sola).
+// La caméra se place à hauteur de ses yeux et regarde là où elle regarde. On peut tourner la tête en glissant la souris.
+
+class FirstPersonView {
+  constructor(camera, controls, dom) {
+    this.camera = camera; this.controls = controls;
+    this.target = null;
+    this.yaw = 0;
+    this.look = { yaw: 0, pitch: 0 };
+    this.drag = null;
+    this.idle = 0;
+    this.eye = new THREE.Vector3();
+    dom.addEventListener('pointerdown', (e) => { if (this.target) this.drag = { x: e.clientX, y: e.clientY }; });
+    addEventListener('pointerup', () => { this.drag = null; this.idle = 0; });
+    dom.addEventListener('pointermove', (e) => {
+      if (!this.target || !this.drag) return;
+      this.look.yaw -= (e.clientX - this.drag.x) * 0.005;
+      this.look.pitch = THREE.MathUtils.clamp(this.look.pitch - (e.clientY - this.drag.y) * 0.004, -0.9, 0.7);
+      this.drag = { x: e.clientX, y: e.clientY };
+    });
+  }
+
+  get active() { return !!this.target; }
+
+  enter(e) {
+    if (this.target) this.exit(false);
+    this.target = e;
+    this.saved = { off: this.camera.position.clone().sub(this.controls.target), fov: this.camera.fov, near: this.camera.near };
+    this.controls.enabled = false;
+    this.camera.fov = 72; this.camera.near = 0.1; this.camera.updateProjectionMatrix();
+    this.yaw = e.model.rotation.y;
+    this.look.yaw = 0; this.look.pitch = 0;
+    e.model.visible = false; // on ne voit pas sa propre tête
+  }
+
+  exit(restore = true) {
+    const e = this.target;
+    if (!e) return;
+    e.model.visible = true;
+    this.target = null;
+    this.controls.enabled = true;
+    this.camera.fov = this.saved.fov; this.camera.near = this.saved.near; this.camera.updateProjectionMatrix();
+    if (restore) {
+      // Revient en vue d'ensemble, centrée sur l'IA
+      const p = e.model.position;
+      this.controls.target.set(p.x, p.y + 0.8, p.z);
+      this.camera.position.copy(this.controls.target).add(this.saved.off.setLength(THREE.MathUtils.clamp(this.saved.off.length(), 12, 30)));
+      this.controls.update();
+    }
+  }
+
+  update(dt) {
+    const e = this.target;
+    if (!e) return;
+    // Le regard suit le cap de l'IA en douceur
+    let d = e.model.rotation.y - this.yaw;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.yaw += d * Math.min(1, dt * 4);
+    // Le regard libre revient doucement droit devant quand on lâche la souris
+    if (!this.drag && (this.idle += dt) > 1.5) {
+      const k = Math.min(1, dt * 1.2);
+      this.look.yaw -= this.look.yaw * k; this.look.pitch -= this.look.pitch * k;
+    }
+    const p = e.model.position;
+    const asleep = e.state === 'dort';
+    const bob = e.moving ? Math.sin(performance.now() * 0.011) * 0.045 : 0;
+    const eyeY = p.y + (asleep ? 0.55 : 1.62) + bob;
+    // Un peu en avant du visage, pour ne pas voir l'intérieur de la tête
+    const fy = this.yaw, fx = Math.sin(fy) * 0.18, fz = Math.cos(fy) * 0.18;
+    this.camera.position.set(p.x + fx, eyeY, p.z + fz);
+    const yaw = this.yaw + this.look.yaw, pitch = (asleep ? 0.5 : -0.06) + this.look.pitch;
+    this.eye.set(
+      this.camera.position.x + Math.sin(yaw) * Math.cos(pitch),
+      eyeY + Math.sin(pitch),
+      this.camera.position.z + Math.cos(yaw) * Math.cos(pitch),
+    );
+    this.camera.lookAt(this.eye);
+  }
+}
+
 // ===== main.js =====
 
 const params = new URLSearchParams(location.search);
 const seed = Number(params.get('seed')) || 1337;
+const WORLD_SIZE = 360; // 2,25 fois la taille d'origine (160 × 160), agrandi deux fois de 1,5
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 // Résolution adaptative : on part d'une netteté raisonnable et on l'ajuste selon la fluidité réelle
@@ -3184,35 +3839,35 @@ renderer.shadowMap.autoUpdate = false; // les ombres sont recalculées une image
 document.body.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 2000);
+const camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.5, 2400);
 
-const world = new World({ size: 160, seed });
+const world = new World({ size: WORLD_SIZE, seed });
 scene.add(world.buildMesh());
 scene.add(world.buildWater());
 const sky = new DayNight(scene, world.size);
 const life = new Life(world, sky, scene, seed);
 life.items = new Items(world, life, scene, seed); // matériaux à trouver
 const hut = world.hut;
-const spawn = life.randomSpot(life.rand, (x, z) => Math.hypot(x - hut.door.x, z - hut.door.z) > 25 && Math.hypot(x - world.size / 2, z - world.size / 2) < 45);
+const spawn = life.randomSpot(life.rand, (x, z) => Math.hypot(x - hut.door.x, z - hut.door.z) > 25 && Math.hypot(x - world.size / 2, z - world.size / 2) < world.size * 0.28);
 const first = life.add(new First(life, spawn.x, spawn.z));
 const restored = first.load(); // reprend la mémoire de First d'une visite précédente
-for (const [x, z] of first.savedAbris || []) life.items.build('abri', x, z);
-setInterval(() => { if (brain.decisions > 0) first.save(); }, 10000);
-addEventListener('pagehide', () => first.save());
+for (const [x, z] of first.savedAbris || []) life.items.build('abri', x, z).owner = first;
 // Nombre de jours vécus par First depuis sa naissance
 const firstDay = () => sky.day - first.bornDay + 1;
 
 // Caméra orbitale
 const controls = new OrbitControls(camera, renderer.domElement);
-camera.position.set(70, 60, 90);
+const k = world.size / 160;
+camera.position.set(70 * k, 60 * k, 90 * k);
 controls.target.set(0, 10, 0);
 controls.enableDamping = true;
 controls.dampingFactor = 0.08;
 controls.minDistance = 10;
-controls.maxDistance = 220;
+controls.maxDistance = Math.min(220 * k, 420);
 controls.maxPolarAngle = Math.PI * 0.47;
 controls.screenSpacePanning = false;
 controls.update();
+const fpv = new FirstPersonView(camera, controls, renderer.domElement);
 
 // Interface
 const $ = (id) => document.getElementById(id);
@@ -3233,23 +3888,36 @@ addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
 });
 
+// ---------- Les IA du monde : First, et une deuxième au choix (Luna ou Sola) ----------
+const SECOND = { Luna: { fem: true, model: lunaModel }, Sola: { fem: false, model: solaModel } };
+let second = null; // { ai, mind }
+const isAI = (e) => e === first || e === second?.ai;
+let panelAI = first;
+
 // Sélection d'une créature au clic, et suivi par la caméra
 const raycaster = new THREE.Raycaster(), pointer = new THREE.Vector2();
 let selected = null, following = false, downAt = null;
 const infoEl = $('info');
 renderer.domElement.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
 renderer.domElement.addEventListener('pointerup', (e) => {
+  if (fpv.active) return; // en vue subjective, glisser sert à tourner la tête
   if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 5 || e.button !== 0) return;
   pointer.set((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
   raycaster.setFromCamera(pointer, camera);
   const hit = raycaster.intersectObjects(life.group.children, true).find((h) => h.object.userData.entity);
-  select(hit ? hit.object.userData.entity : null);
+  const ent = hit ? hit.object.userData.entity : null;
+  if (ent && isAI(ent) && panelOpen()) { panelAI = ent; renderFirst(true); }
+  else if (small() && panelOpen()) togglePanel(false); // sur téléphone, toucher le monde referme le panneau
+  if (small()) $('ai-choice').classList.remove('open');
+  select(ent);
 });
 function select(e) {
+  if (e && fpv.active) setView(null);
   selected = e; following = !!e;
-  infoEl.classList.toggle('open', !!e && !(e === first && panelOpen()));
+  infoEl.classList.toggle('open', !!e && !(isAI(e) && panelOpen()) && !fpv.active);
   if (e) flyTo(e);
   $('follow').classList.toggle('on', following);
+  syncSheets();
 }
 
 // Vol de caméra en douceur vers une créature, en gardant l'angle de vue actuel
@@ -3271,14 +3939,39 @@ function updateFly(dt) {
   if (fly.t >= fly.d) fly = null;
   return true;
 }
-function recenter() { select(first); }
-$('recenter').onclick = recenter;
+function recenter() { select(panelOpen() ? panelAI : first); }
+
+// Vue à la première personne
+function setView(ai) {
+  if (!ai || fpv.target === ai) { if (fpv.active) fpv.exit(); }
+  else { fly = null; following = false; infoEl.classList.remove('open'); fpv.enter(ai); }
+  document.body.classList.toggle('fpv', fpv.active);
+  $('fpv-btn').classList.toggle('on', fpv.active);
+  if (fpv.active && small()) togglePanel(false); // sur téléphone, la vue prend tout l'écran
+  updateViewOverlay();
+  renderFirst(true);
+  syncSheets();
+}
+function viewTarget() { return panelOpen() ? panelAI : fpv.target || first; }
+function updateViewOverlay() {
+  const ai = fpv.target;
+  if (!ai) return;
+  const b = aiBrain(ai);
+  setText($('fpv-name'), `Par les yeux de ${ai.name} · ${ai.state}`);
+  setText($('fpv-thought'), b?.lastThought ? `« ${b.lastThought} »` : '');
+}
+$('fpv-btn').onclick = () => setView(fpv.active ? null : viewTarget());
+$('fpv-exit').onclick = () => setView(null);
+
+$('recenter').onclick = () => { if (fpv.active) setView(null); recenter(); };
 $('follow').onclick = () => { following = !following; $('follow').classList.toggle('on', following); };
 $('close').onclick = () => select(null);
+$('i-close').onclick = () => select(null);
 addEventListener('keydown', (e) => {
   if (e.target.matches('input, select, textarea')) return;
-  if (e.key === 'Escape') select(null);
-  if (e.key === 'f' || e.key === 'F') recenter();
+  if (e.key === 'Escape') { if ($('dialog').classList.contains('open')) return $('dlg-cancel').click(); closeTop(); }
+  if (e.key === 'f' || e.key === 'F') { if (fpv.active) setView(null); recenter(); }
+  if (e.key === 'v' || e.key === 'V') setView(fpv.active ? null : viewTarget());
 });
 
 function updateInfo() {
@@ -3291,78 +3984,232 @@ function updateInfo() {
   if ($('i-log').textContent !== log) $('i-log').textContent = log;
 }
 
-// ---------- Panneau de First ----------
+// ---------- Panneau des IA ----------
 const proxy = params.get('proxy'); // plus tard : adresse du serveur Cloudflare
-// Le panneau est redessiné au plus 4 fois par seconde, même quand First décide très vite (temps accéléré)
-let firstDirty = true;
-const markDirty = () => { firstDirty = true; };
+const markDirty = () => {};
 const brains = {
   emergent: new Mind(first, { onUpdate: markDirty }),
   claude: new Brain(first, { onUpdate: markDirty }),
 };
 let brain = brains.emergent;
+const aiBrain = (ai) => (ai === first ? brain : second?.mind);
+const aiMind = (ai) => (ai === first ? brains.emergent : second?.mind);
 const brainSel = $('f-brain');
-brainSel.value = localStorage.getItem('vw-brain') === 'claude' ? 'claude' : 'emergent';
+brainSel.value = store.get('vw-brain') === 'claude' ? 'claude' : 'emergent';
 function applyBrainChoice() {
   const next = brains[brainSel.value] || brains.emergent;
   if (next !== brain) { brain.stop(); brain = next; window.voxelWorld && (window.voxelWorld.brain = brain); }
-  localStorage.setItem('vw-brain', brainSel.value);
-  $('f-claude').style.display = brainSel.value === 'claude' ? 'block' : 'none';
+  store.set('vw-brain', brainSel.value);
   renderFirst(true);
 }
 brainSel.onchange = applyBrainChoice;
 const modelSel = $('f-model');
 for (const [id, m] of Object.entries(MODELS)) modelSel.add(new Option(m.label, id));
-modelSel.value = localStorage.getItem('vw-model') || 'claude-opus-5-5';
-const savedKey = localStorage.getItem('vw-claude-key');
+modelSel.value = store.get('vw-model') || 'claude-opus-5-5';
+const savedKey = store.get('vw-claude-key');
 if (savedKey) { $('f-key').value = savedKey; $('f-remember').checked = true; }
 if (proxy) $('f-keyrow').style.display = 'none';
 function panelOpen() { return $('first-panel').classList.contains('open'); }
 function togglePanel(open = !panelOpen()) {
   $('first-panel').classList.toggle('open', open);
-  $('first-btn').classList.toggle('on', open);
-  if (selected === first) infoEl.classList.toggle('open', !open);
+  if (selected && isAI(selected)) infoEl.classList.toggle('open', !open && !fpv.active);
+  if (open && small()) { infoEl.classList.remove('open'); $('ai-choice').classList.remove('open'); } // une seule fenêtre à la fois sur petit écran
   renderFirst(true);
+  syncSheets();
 }
-$('first-btn').onclick = () => togglePanel();
+function openPanelFor(ai) {
+  if (panelOpen() && panelAI === ai) return togglePanel(false);
+  panelAI = ai;
+  togglePanel(true);
+}
+$('first-btn').onclick = () => openPanelFor(first);
 $('f-close').onclick = () => togglePanel(false);
 $('f-wake').onclick = () => {
+  if (panelAI !== first) return second?.mind.start();
   if (brain === brains.emergent) return brain.start();
   const key = $('f-key').value.trim();
   if (!key && !proxy) { brain.status = 'Colle d\'abord ta clé API Claude.'; return renderFirst(true); }
-  if ($('f-remember').checked && key) localStorage.setItem('vw-claude-key', key); else localStorage.removeItem('vw-claude-key');
-  localStorage.setItem('vw-model', modelSel.value);
+  if ($('f-remember').checked && key) store.set('vw-claude-key', key); else store.remove('vw-claude-key');
+  store.set('vw-model', modelSel.value);
   brain.configure({ apiKey: key, baseURL: proxy, model: modelSel.value, budget: Number($('f-budget').value) || 1 });
   brain.start();
 };
-$('f-pause').onclick = () => { brain.stop(); first.save(); };
-$('f-forget').onclick = () => { if (confirm('Effacer toute la mémoire de First ? Il recommencera de zéro.')) { first.forget(); location.reload(); } };
-applyBrainChoice();
-// Le cerveau à règles se réveille tout seul : First vit dès l'ouverture de la page
-if (brain === brains.emergent) brain.start();
-if (restored) brain.status = 'First se souvient de sa visite précédente. ' + brain.status;
-$('f-follow').onclick = recenter;
+$('f-pause').onclick = () => { aiBrain(panelAI)?.stop(); panelAI.save(); };
+// Petite fenêtre de confirmation intégrée à la page (les boîtes du navigateur sont bloquées dans certaines pages, dont Claude)
+function askConfirm(text, okLabel) {
+  return new Promise((resolve) => {
+    const dlg = $('dialog');
+    $('dlg-text').textContent = text;
+    $('dlg-ok').textContent = okLabel;
+    dlg.classList.add('open');
+    const done = (v) => { dlg.classList.remove('open'); $('dlg-ok').onclick = $('dlg-cancel').onclick = dlg.onclick = null; resolve(v); };
+    $('dlg-ok').onclick = () => done(true);
+    $('dlg-cancel').onclick = () => done(false);
+    dlg.onclick = (e) => { if (e.target === dlg) done(false); };
+  });
+}
+$('f-forget').onclick = async () => {
+  if (panelAI === first) {
+    if (await askConfirm('Effacer toute la mémoire de First ? Il recommencera de zéro.', 'Effacer')) { first.forget(); location.reload(); }
+  } else if (second && await askConfirm(`Retirer ${second.ai.name} du monde ? Sa mémoire sera effacée.`, 'Retirer')) {
+    second.ai.forget(); store.remove('vw-second-' + seed); location.reload();
+  }
+};
+$('f-follow').onclick = () => { if (fpv.active) setView(null); recenter(); };
+$('f-view').onclick = () => setView(fpv.target === panelAI ? null : panelAI);
 $('f-budget').onchange = () => { brains.claude.budget = Number($('f-budget').value) || brains.claude.budget; };
+
+// Deuxième IA : Luna (féminin) ou Sola (masculin), avec le même esprit que First
+function addSecond(name, fresh = false) {
+  if (second || !SECOND[name]) return null;
+  const def = SECOND[name];
+  const spot = life.randomSpot(Math.random, (x, z) => { const d = Math.hypot(x - first.x, z - first.z); return d > 35 && d < 100; });
+  const ai = life.add(new First(life, spot.x, spot.z, { name, fem: def.fem, model: def.model(), storeKey: `vw-ai-${name}-${seed}`, ownsClock: false }));
+  const back = ai.load();
+  for (const [x, z] of ai.savedAbris || []) life.items.build('abri', x, z).owner = ai;
+  const mind = new Mind(ai, { onUpdate: markDirty });
+  mind.start();
+  if (fresh && !back) mind.status = `${name} vient d'apparaître dans le monde, sans rien savoir de lui.`;
+  second = { ai, mind };
+  store.set('vw-second-' + seed, name);
+  $('add-ai').textContent = name;
+  $('add-ai').title = `Ouvrir le panneau de ${name}`;
+  $('f-tabs').innerHTML = '';
+  for (const x of [first, ai]) {
+    const b = document.createElement('button');
+    b.textContent = x.name;
+    b.dataset.ai = x.name;
+    b.onclick = () => { panelAI = x; togglePanel(true); };
+    $('f-tabs').appendChild(b);
+  }
+  $('f-tabs').style.display = 'flex';
+  if (window.voxelWorld) window.voxelWorld.second = second;
+  return ai;
+}
+$('add-ai').onclick = () => {
+  if (second) return openPanelFor(second.ai);
+  $('ai-choice').classList.toggle('open');
+  syncSheets();
+};
+for (const b of document.querySelectorAll('[data-add]')) {
+  b.onclick = () => {
+    $('ai-choice').classList.remove('open');
+    const ai = addSecond(b.dataset.add, true);
+    if (ai) { panelAI = ai; togglePanel(true); select(ai); ai.save(); }
+  };
+}
+$('ai-cancel').onclick = () => { $('ai-choice').classList.remove('open'); syncSheets(); };
+
+// ---------- Fenêtres faciles à fermer, surtout sur téléphone ----------
+function small() { return innerWidth <= 700; }
+function anyOpen() { return fpv.active || panelOpen() || infoEl.classList.contains('open') || $('ai-choice').classList.contains('open'); }
+// Ferme la fenêtre du dessus : vue subjective, choix d'IA, panneau, puis fiche de créature
+function closeTop() {
+  if (fpv.active) return setView(null);
+  if ($('ai-choice').classList.contains('open')) { $('ai-choice').classList.remove('open'); return syncSheets(); }
+  if (panelOpen()) return togglePanel(false);
+  if (infoEl.classList.contains('open')) return select(null);
+}
+// Le bouton « retour » du téléphone ferme la fenêtre ouverte au lieu de quitter la page
+let backArmed = false, skipPop = false;
+// Seulement quand la page est seule dans l'onglet : intégrée ailleurs (dans Claude), le retour appartient à la page hôte
+const ownTab = (() => { try { return window.top === window; } catch { return false; } })();
+function syncSheets() {
+  const open = anyOpen();
+  document.body.classList.toggle('sheet', panelOpen() || infoEl.classList.contains('open'));
+  if (!ownTab) return;
+  try {
+    if (open && !backArmed) { history.pushState({ vwSheet: 1 }, ''); backArmed = true; }
+    else if (!open && backArmed) { backArmed = false; skipPop = true; history.back(); }
+  } catch { /* historique indisponible (fichier ouvert en local) : on s'en passe */ }
+}
+addEventListener('popstate', () => {
+  if (skipPop) { skipPop = false; return; }
+  backArmed = false;
+  closeTop();
+  if (anyOpen()) syncSheets();
+});
+// Glisser un volet vers le bas pour le fermer
+function swipeToClose(el, close) {
+  let y0 = null, dy = 0, t0 = 0, dragging = false, fromHead = false;
+  el.addEventListener('touchstart', (e) => {
+    if (!small() || e.touches.length !== 1) return;
+    y0 = e.touches[0].clientY; dy = 0; t0 = performance.now(); dragging = false;
+    fromHead = y0 - el.getBoundingClientRect().top < 70; // la poignée et le titre
+  }, { passive: true });
+  el.addEventListener('touchmove', (e) => {
+    if (y0 === null) return;
+    dy = e.touches[0].clientY - y0;
+    if (!dragging && dy > 8 && (fromHead || el.scrollTop <= 0)) { dragging = true; el.classList.add('dragging'); }
+    if (dragging) { e.preventDefault(); el.style.transform = `translateY(${Math.max(0, dy)}px)`; }
+  }, { passive: false });
+  const end = () => {
+    if (y0 === null) return;
+    const fast = dy / Math.max(1, performance.now() - t0) > 0.6;
+    el.classList.remove('dragging');
+    el.style.transform = '';
+    if (dragging && (dy > 90 || (dy > 30 && fast))) close();
+    y0 = null; dragging = false;
+  };
+  el.addEventListener('touchend', end);
+  el.addEventListener('touchcancel', end);
+}
+swipeToClose($('first-panel'), () => togglePanel(false));
+swipeToClose(infoEl, () => select(null));
+// Le panneau de l'horloge se replie (replié d'office sur téléphone, la première fois)
+const hudMini = store.get('vw-hud-mini');
+function setHudMini(mini) {
+  $('hud').classList.toggle('mini', mini);
+  $('hud-toggle').textContent = mini ? '▾' : '▴';
+  $('hud-toggle').title = mini ? 'Déplier ce panneau' : 'Replier ce panneau';
+}
+setHudMini(hudMini === null ? small() : hudMini === '1');
+$('hud-toggle').onclick = () => { const mini = !$('hud').classList.contains('mini'); setHudMini(mini); store.set('vw-hud-mini', mini ? '1' : '0'); };
+
+applyBrainChoice();
+// Le cerveau émergent se réveille tout seul : First vit dès l'ouverture de la page
+if (brain === brains.emergent) brain.start();
+if (first.worldGrew) brain.status = 'Le monde s\'est agrandi : First garde son caractère, son savoir et ses liens, mais doit tout réexplorer.';
+else if (restored) brain.status = 'First se souvient de sa visite précédente. ' + brain.status;
+const savedSecond = store.get('vw-second-' + seed);
+if (savedSecond) addSecond(savedSecond);
+
+function save() { if (brain.decisions > 0) first.save(); second?.ai.save(); }
+setInterval(save, 10000);
+addEventListener('pagehide', save);
+
 function renderFirst(force) {
   if (!force && !panelOpen()) return;
-  firstDirty = false;
-  $('f-day').textContent = `jour ${firstDay()}`;
-  $('f-status').textContent = brain.status;
-  $('f-state').textContent = first.state;
-  $('f-stats').textContent = `${brain.decisions} décisions · ${brain === brains.claude ? brain.cost.toFixed(3) + ' $ dépensés · ' : ''}${first.exploration().toFixed(1)} % du monde vu · ${first.known.size} lieux connus`;
-  const mind = brains.emergent.describe();
-  if ($('f-mind').textContent !== mind) $('f-mind').textContent = mind;
-  $('f-thought').textContent = brain.lastThought ? `« ${brain.lastThought} »` : '';
-  const log = first.log.slice(-14).reverse().join('\n');
+  const ai = panelAI, b = aiBrain(ai), mind = aiMind(ai);
+  if (!b) return;
+  $('f-name').textContent = ai.name;
+  $('f-day').textContent = `jour ${ai === first ? firstDay() : sky.day - ai.bornDay + 1}`;
+  $('f-status').textContent = b.status;
+  $('f-state').textContent = ai.state;
+  $('f-stats').textContent = `${b.decisions} décisions · ${b === brains.claude ? b.cost.toFixed(3) + ' $ dépensés · ' : ''}${ai.exploration().toFixed(1)} % du monde vu · ${ai.known.size} lieux connus`;
+  const text = mind.describe();
+  if ($('f-mind').textContent !== text) $('f-mind').textContent = text;
+  $('f-thought').textContent = b.lastThought ? `« ${b.lastThought} »` : '';
+  const log = ai.log.slice(-14).reverse().join('\n');
   if ($('f-log').textContent !== log) $('f-log').textContent = log;
-  $('f-wake').disabled = brain.running;
+  $('f-wake').disabled = b.running;
+  $('f-wake').textContent = `Réveiller ${ai.name}`;
+  $('f-brainrow').style.display = ai === first ? '' : 'none';
+  $('f-claude').style.display = ai === first && brainSel.value === 'claude' ? 'block' : 'none';
+  $('f-forget').textContent = ai === first ? 'Oublier' : 'Retirer';
+  $('f-forget').title = ai === first ? 'Effacer la mémoire de First' : `Retirer ${ai.name} du monde`;
+  $('f-view').textContent = fpv.target === ai ? 'Quitter la vue' : 'Vue';
+  $('f-view').title = `Voir le monde par les yeux de ${ai.name} (touche V)`;
+  for (const t of $('f-tabs').children) t.classList.toggle('on', t.dataset.ai === ai.name);
+  $('first-btn').classList.toggle('on', panelOpen() && ai === first);
+  $('add-ai').classList.toggle('on', panelOpen() && !!second && ai === second.ai);
 }
 
 const followTarget = new THREE.Vector3();
 let hudTick = 0, shadowFrame = 0, perfT = 0, perfFrames = 0;
 const clock = new THREE.Clock();
 const dayEl = $('daycount'), countsEl = $('counts');
-const setText = (el, v) => { if (el.textContent !== v) el.textContent = v; };
+function setText(el, v) { if (el.textContent !== v) el.textContent = v; }
 renderer.setAnimationLoop(() => {
   const raw = clock.getDelta();
   const dt = Math.min(raw, 0.1);
@@ -3378,22 +4225,41 @@ renderer.setAnimationLoop(() => {
   // L'accélération du temps (x10, x60) accélère aussi la vie : on découpe en petits pas pour rester précis
   const simDt = sky.paused ? 0 : dt * sky.speed;
   const steps = Math.min(40, Math.ceil(simDt / 0.05));
-  for (let i = 0; i < steps; i++) { life.update(simDt / steps); brain.tick(simDt / steps); }
-  if (updateFly(dt)) { /* la caméra vole vers sa cible */ }
+  for (let i = 0; i < steps; i++) {
+    life.update(simDt / steps);
+    brain.tick(simDt / steps);
+    second?.mind.tick(simDt / steps);
+  }
+  if (fpv.active) fpv.update(dt);
+  else if (updateFly(dt)) { /* la caméra vole vers sa cible */ }
   else if (selected && following) {
     followTarget.set(selected.model.position.x, selected.model.position.y + 0.8, selected.model.position.z);
     const delta = followTarget.sub(controls.target).multiplyScalar(Math.min(1, dt * 4));
     controls.target.add(delta);
     camera.position.add(delta);
   }
-  controls.update();
+  if (!fpv.active) {
+    controls.update();
+    // La caméra ne s'enfonce jamais dans une colline ou une falaise
+    const cx = Math.floor(camera.position.x + world.size / 2), cz = Math.floor(camera.position.z + world.size / 2);
+    let ground = -Infinity;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+      const x = cx + dx, z = cz + dz;
+      if (x >= 0 && z >= 0 && x < world.size && z < world.size) ground = Math.max(ground, world.groundTop(x, z) + 1);
+    }
+    if (camera.position.y < ground + 2) camera.position.y = ground + 2;
+  }
+  sky.focus.copy(fpv.active ? fpv.target.model.position : controls.target);
   if ((hudTick += dt) > 0.25) {
     hudTick = 0;
+    life.items.cull(sky.focus.x, sky.focus.z);
     updateInfo();
     renderFirst();
+    updateViewOverlay();
     const c = life.counts();
-    setText(countsEl, `${c['Lapin'] || 0} lapins · ${c['Mouton'] || 0} moutons · ${c['PNJ'] || 0} PNJ`);
+    setText(countsEl, `${c['Lapin'] || 0} lapins · ${c['Mouton'] || 0} moutons · ${c['PNJ'] || 0} PNJ · ${c['Joueur IA'] || 0} IA`);
     setText(dayEl, `Jour ${firstDay()} de First`);
+    setText($('fpv-btn'), fpv.active ? 'Quitter la vue' : `Vue de ${viewTarget().name}`);
     setText(phaseEl, sky.isNight() ? 'Nuit' : 'Jour');
     if (document.activeElement !== timeSlider) timeSlider.value = Math.round(sky.time * 1000);
   }
@@ -3403,7 +4269,7 @@ renderer.setAnimationLoop(() => {
 });
 
 // Accès depuis la console (utile pour les futures expériences)
-window.voxelWorld = { scene, camera, world, sky, controls, life, select, first, brain };
+window.voxelWorld = { scene, camera, world, sky, controls, life, select, first, brain, second, addSecond, fpv, setView };
 
 </script>
 </body>
